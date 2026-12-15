@@ -90,31 +90,57 @@ struct HomeView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Backdrop()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    HomeHeader(name: name)
-                    CommandBar()
-                    HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 22) {
-                            CalendarWidget()
-                            HStack(alignment: .top, spacing: 22) {
-                                FocusWidget()
-                                TodayTasksWidget()
-                            }
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        HomeHeader(name: name)
+                        CommandBar()
+                        if geo.size.width >= 1020 {
+                            wide
+                        } else {
+                            narrow
                         }
-                        .frame(maxWidth: .infinity)
-                        VStack(spacing: 22) {
-                            DailyRingWidget()
-                            DeadlinesWidget()
-                        }
-                        .frame(width: 270)
                     }
+                    .padding(.horizontal, 40)
+                    .padding(.top, 36)
+                    .padding(.bottom, 50)
+                    .frame(maxWidth: 1240)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 40)
-                .padding(.top, 36)
-                .padding(.bottom, 50)
-                .frame(maxWidth: 1240)
-                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// Big windows: widgets in two columns.
+    private var wide: some View {
+        HStack(alignment: .top, spacing: 22) {
+            VStack(spacing: 22) {
+                CalendarWidget()
+                HStack(alignment: .top, spacing: 22) {
+                    FocusWidget()
+                    TodayTasksWidget()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 22) {
+                DailyRingWidget()
+                DeadlinesWidget()
+            }
+            .frame(width: 270)
+        }
+    }
+
+    /// Smaller windows: the calendar across the top, the rest in pairs below.
+    private var narrow: some View {
+        VStack(spacing: 22) {
+            CalendarWidget()
+            HStack(alignment: .top, spacing: 22) {
+                DailyRingWidget().frame(width: 260)
+                DeadlinesWidget()
+            }
+            HStack(alignment: .top, spacing: 22) {
+                FocusWidget()
+                TodayTasksWidget()
             }
         }
     }
@@ -468,9 +494,12 @@ struct AgendaList: View {
         let deadlines = data.deadlines(on: day)
 
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(day == model.today ? "Today" : Due.dayLabel(day, today: model.today)).font(.system(size: 15, weight: .medium))
-                Text(day.longLabel).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(day == model.today ? "Today" : Due.dayLabel(day, today: model.today))
+                        .font(.system(size: 15, weight: .medium))
+                    Text(day.longLabel).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button {
                     model.showQuickAdd(day: day)
@@ -539,7 +568,7 @@ struct AgendaList: View {
             Text(event.timeLabel).font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: 48, alignment: .leading)
             RoundedRectangle(cornerRadius: 2).fill(event.color).frame(width: 3, height: 16)
-            Text(event.title).font(.system(size: 12.5)).lineLimit(1)
+            Text(event.title).font(.system(size: 12.5)).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 0)
         }
     }
@@ -550,7 +579,7 @@ struct AgendaList: View {
                 .frame(width: 48, alignment: .leading)
             CheckCircle(priority: task.priority, checked: false) { model.complete(task.id) }
                 .scaleEffect(0.85)
-            Text(task.title).font(.system(size: 12.5)).lineLimit(1)
+            Text(task.title).font(.system(size: 12.5)).lineLimit(1).layoutPriority(1)
                 .onTapGesture { model.open(task) }
             Spacer(minLength: 0)
             if let world = model.data.world(task.worldID) { WorldDot(color: world.tint, size: 6) }
