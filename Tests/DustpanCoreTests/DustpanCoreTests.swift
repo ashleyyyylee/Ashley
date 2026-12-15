@@ -205,7 +205,8 @@ final class DustpanCoreTests: XCTestCase {
 
         XCTAssertTrue(report.failures.isEmpty)
         XCTAssertEqual(report.removed.count, 3)
-        XCTAssertEqual(trashed.value.map(\.path), [download.path])
+        // Compare names: macOS reports the temp folder as both /var and /private/var.
+        XCTAssertEqual(trashed.value.map(\.lastPathComponent), [download.lastPathComponent])
         XCTAssertGreaterThanOrEqual(report.deletedBytes, 8_000)
         XCTAssertGreaterThanOrEqual(report.trashedBytes, 9_000)
         XCTAssertEqual(ticks.last, 3)
