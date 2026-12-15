@@ -89,7 +89,7 @@ struct ProjectView: View {
                 Button("Delete project…", role: .destructive) { confirmingDelete = true }
             } label: {
                 Image(systemName: "ellipsis")
-                    .frame(width: 30, height: 30)
+                    .frame(width: 14, height: 19)
             }
             .menuStyle(.button)
             .buttonStyle(SoftButtonStyle())

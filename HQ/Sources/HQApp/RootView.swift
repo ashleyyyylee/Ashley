@@ -7,7 +7,7 @@ struct RootView: View {
     var body: some View {
         HStack(spacing: 0) {
             SidebarView()
-                .frame(width: 232)
+                .frame(width: 256)
             VStack(spacing: 0) {
                 TopBar()
                     .frame(height: 44)
@@ -318,28 +318,33 @@ struct WorldRow: View {
                     Text(world.name)
                         .font(.system(size: 13.5, weight: selected ? .medium : .regular))
                         .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer(minLength: 4)
-                    if count > 0 {
-                        Text("\(count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.hqTertiary)
-                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button(action: onToggle) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(Color.hqTertiary)
-                    .rotationEffect(.degrees(expanded ? 90 : 0))
-                    .frame(width: 20, height: 20)
-                    .contentShape(Rectangle())
+            // One small slot on the right: the count at rest, the
+            // expand chevron on hover (or while open), so long names fit.
+            ZStack {
+                if hasProjects && (hovering || expanded) {
+                    Button(action: onToggle) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(Color.hqTertiary)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else if count > 0 {
+                    Text("\(count)").font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.hqTertiary)
+                }
             }
-            .buttonStyle(.plain)
-            .opacity(hasProjects ? (hovering || expanded ? 1 : 0.5) : 0)
-            .disabled(!hasProjects)
+            .frame(width: 20, alignment: .trailing)
         }
         .padding(.leading, 10)
-        .padding(.trailing, 4)
+        .padding(.trailing, 10)
         .padding(.vertical, 6)
         .background(selected ? Color.hqSelected : hovering ? Color.hqHover : .clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
