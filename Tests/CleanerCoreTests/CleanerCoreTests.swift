@@ -1,14 +1,14 @@
 import Foundation
 import XCTest
-@testable import DustpanCore
+@testable import CleanerCore
 
-final class DustpanCoreTests: XCTestCase {
+final class CleanerCoreTests: XCTestCase {
     private var home: URL!
     private let fm = FileManager.default
 
     override func setUpWithError() throws {
         home = fm.temporaryDirectory
-            .appendingPathComponent("dustpan-tests-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("swift-cleaner-tests-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: home, withIntermediateDirectories: true)
         // Resolve /var -> /private/var so paths compare equal on macOS.
         home = home.resolvingSymlinksInPath()
@@ -61,13 +61,13 @@ final class DustpanCoreTests: XCTestCase {
 
     func testCachesSkipSystemOwnAndEmptyEntries() throws {
         try write("Library/Caches/com.apple.Safari/data.bin", bytes: 9_000)
-        try write("Library/Caches/app.dustpan.mac/data.bin", bytes: 9_000)
+        try write("Library/Caches/app.swiftcleaner.mac/data.bin", bytes: 9_000)
         try write("Library/Caches/com.example.app/data.bin", bytes: 9_000)
         try fm.createDirectory(
             at: home.appendingPathComponent("Library/Caches/com.example.empty"),
             withIntermediateDirectories: true)
 
-        let result = scanner { $0.ownBundleID = "app.dustpan.mac" }.scan(.caches)
+        let result = scanner { $0.ownBundleID = "app.swiftcleaner.mac" }.scan(.caches)
 
         XCTAssertEqual(result.items.map(\.name), ["com.example.app"])
     }
@@ -267,7 +267,7 @@ final class DustpanCoreTests: XCTestCase {
 
     #if canImport(Darwin)
     func testPersonalFilesGoToTheRealTrash() throws {
-        let name = "dustpan-test-\(UUID().uuidString).zip"
+        let name = "swift-cleaner-test-\(UUID().uuidString).zip"
         let file = try write("Downloads/\(name)", bytes: 1_000)
         let cleaner = Cleaner(allowedRoots: scanner().removableRoots)
 

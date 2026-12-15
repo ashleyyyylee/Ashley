@@ -1,6 +1,8 @@
-# Dustpan
+# Swift
 
-A small, native Mac cleaner. It shows what is taking up space and removes only what you tick.
+A small, native Mac cleaner with a blue glass interface. It shows what is taking up space and removes only what you tick.
+
+It runs entirely on your Mac: no account, no subscription, no internet connection. Nothing about your files leaves the computer.
 
 | It looks for | Where | What Clean does |
 | --- | --- | --- |
@@ -15,29 +17,29 @@ Caches, logs and developer junk are ticked for you after a scan. Your own files 
 
 ## Install
 
-1. Open the latest run under **Actions → Build** and download the **Dustpan** artifact.
-2. Unzip it, open `Dustpan.dmg`, and drag Dustpan into Applications.
+1. Open the latest run under **Actions → Build** and download the **Swift** artifact.
+2. Unzip it, open `Swift.dmg`, and drag Swift into Applications.
 3. The app is not notarized by Apple, so the first launch is blocked. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 
-Requires macOS 13 or later (Apple silicon or Intel).
+Requires macOS 13 or later (Apple silicon or Intel). On macOS 26 and later the panels and buttons are real Liquid Glass; older versions get a frosted-glass look.
 
-macOS will ask before Dustpan can read Downloads, Documents and Desktop. To include the Trash, turn on Dustpan under **Privacy & Security → Full Disk Access**.
+macOS will ask before Swift can read Downloads, Documents and Desktop. To include the Trash, turn on Swift under **Privacy & Security → Full Disk Access**.
 
 ## Build it yourself
 
 ```sh
 swift test                 # engine tests
-./scripts/build-app.sh     # creates dist/Dustpan.app, .zip and .dmg
+./scripts/build-app.sh     # creates dist/Swift.app, .zip and .dmg
 ```
 
 Try it on pretend files instead of your real ones:
 
 ```sh
 ./scripts/make-demo-home.sh /tmp/demo-home
-open dist/Dustpan.app --args -DustpanHome /tmp/demo-home
+open dist/Swift.app --args -CleanerHome /tmp/demo-home
 ```
 
 ## How it is put together
 
-- `Sources/DustpanCore`: scanning and removal, plain Foundation, unit tested. The cleaner refuses any path outside the folders listed above and never follows symbolic links.
-- `Sources/Dustpan`: the SwiftUI app.
+- `Sources/CleanerCore`: scanning and removal, plain Foundation, unit tested. The cleaner refuses any path outside the folders listed above and never follows symbolic links.
+- `Sources/SwiftCleaner`: the SwiftUI app.

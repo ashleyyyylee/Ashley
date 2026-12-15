@@ -8,7 +8,7 @@ demo="$(mktemp -d)/home"
 ./scripts/make-demo-home.sh "$demo"
 mkdir -p dist/screenshots
 
-dist/Dustpan.app/Contents/MacOS/Dustpan -DustpanHome "$demo" -DustpanAutoScan YES &
+dist/Swift.app/Contents/MacOS/Swift -CleanerHome "$demo" -CleanerAutoScan YES &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 sleep 8
@@ -68,7 +68,17 @@ end run
 OSA
 }
 
-press "Clean"
+# Clean is the window's default button, so Return presses it; the confirmation sheet is then clicked by name.
+osascript - "$pid" <<'OSA'
+on run argv
+  set appPid to (item 1 of argv) as integer
+  tell application "System Events"
+    set frontmost of (first process whose unix id is appPid) to true
+    delay 1
+    key code 36
+  end tell
+end run
+OSA
 sleep 2
 screencapture -x dist/screenshots/confirm.png || true
 press "Clean"
@@ -96,6 +106,6 @@ kept "Documents/Backups/Archive 2023.zip"
 kept "Desktop/Screen Recording.mov"
 kept "Documents/Notes.txt"
 
-if ! kill -0 "$pid" 2>/dev/null; then echo "::error::Dustpan quit during cleaning"; fail=1; fi
+if ! kill -0 "$pid" 2>/dev/null; then echo "::error::Swift quit during cleaning"; fail=1; fi
 [[ "$fail" == "0" ]] && echo "Clean flow removed the ticked junk and nothing else."
 exit "$fail"

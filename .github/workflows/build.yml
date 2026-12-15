@@ -12,19 +12,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Builds with the newest SDK so the app gets Liquid Glass on macOS 26 and later.
   build:
-    runs-on: macos-15
-    timeout-minutes: 20
+    runs-on: macos-26
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
       - name: Toolchain
-        run: swift --version
+        run: swift --version && sw_vers
 
       - name: Test
         run: swift test
 
-      - name: Build Dustpan.app
+      - name: Build Swift.app
         run: UNIVERSAL=1 ./scripts/build-app.sh
 
       - name: Launch check
@@ -41,14 +42,54 @@ jobs:
       - name: Upload app
         uses: actions/upload-artifact@v4
         with:
-          name: Dustpan
-          path: dist/Dustpan.dmg
+          name: Swift
+          path: dist/Swift.dmg
           if-no-files-found: error
 
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-macos-26
+          path: dist/screenshots
+          if-no-files-found: ignore
+
+  # Runs the same downloadable app on an older macOS, where it uses the frosted fallback look.
+  older-macos:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download app
+        uses: actions/download-artifact@v4
+        with:
+          name: Swift
+          path: download
+
+      - name: Install from the disk image
+        run: |
+          sw_vers
+          hdiutil attach download/Swift.dmg -nobrowse -mountpoint /tmp/swift-dmg
+          mkdir -p dist
+          cp -R /tmp/swift-dmg/Swift.app dist/
+          hdiutil detach /tmp/swift-dmg
+
+      - name: Launch check
+        run: ./scripts/launch-check.sh
+
+      - name: Clean flow check
+        run: ./scripts/ui-clean-check.sh
+
+      - name: Print screenshots
+        if: always() && contains(github.event.head_commit.message, '[screenshots]')
+        run: ./scripts/print-screenshots.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-macos-15
           path: dist/screenshots
           if-no-files-found: ignore

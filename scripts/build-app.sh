@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Dustpan.app (plus a .zip and .dmg) from the Swift package.
+# Builds dist/Swift.app (plus a .zip and .dmg) from the Swift package.
 # Needs macOS with Xcode or the Command Line Tools. Set UNIVERSAL=1 for an Intel + Apple silicon build (needs Xcode).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,13 +9,13 @@ if [[ "${UNIVERSAL:-0}" == "1" ]]; then
   flags+=(--arch arm64 --arch x86_64)
 fi
 
-swift build "${flags[@]}" --product Dustpan
-binary="$(swift build "${flags[@]}" --show-bin-path)/Dustpan"
+swift build "${flags[@]}" --product SwiftCleaner
+binary="$(swift build "${flags[@]}" --show-bin-path)/SwiftCleaner"
 
-app="dist/Dustpan.app"
+app="dist/Swift.app"
 rm -rf dist
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary" "$app/Contents/MacOS/Dustpan"
+cp "$binary" "$app/Contents/MacOS/Swift"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 
 # App icon: turn the 1024px PNG into an .icns with every size macOS wants.
@@ -31,12 +31,12 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
-ditto -c -k --keepParent "$app" dist/Dustpan.zip
+ditto -c -k --keepParent "$app" dist/Swift.zip
 
 staging="$(mktemp -d)"
 cp -R "$app" "$staging/"
 ln -s /Applications "$staging/Applications"
-hdiutil create -quiet -volname Dustpan -srcfolder "$staging" -ov -format UDZO dist/Dustpan.dmg
+hdiutil create -quiet -volname Swift -srcfolder "$staging" -ov -format UDZO dist/Swift.dmg
 
 echo "Built $app"
-lipo -archs "$app/Contents/MacOS/Dustpan"
+lipo -archs "$app/Contents/MacOS/Swift"

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The kinds of clutter Dustpan looks for.
+/// The kinds of clutter Swift looks for.
 public enum CategoryID: String, CaseIterable, Identifiable, Sendable {
     case caches
     case logs

@@ -85,7 +85,7 @@ public struct Cleaner: Sendable {
 
             guard isRemovable(item.url) else {
                 report.failures.append(CleanFailure(
-                    item: item, reason: "It is outside the folders Dustpan cleans."))
+                    item: item, reason: "It is outside the folders Swift cleans."))
                 continue
             }
             guard Self.exists(item.url) else {

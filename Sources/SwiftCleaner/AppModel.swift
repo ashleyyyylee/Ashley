@@ -1,5 +1,5 @@
 import AppKit
-import DustpanCore
+import CleanerCore
 import SwiftUI
 
 enum CheckState {
@@ -39,23 +39,23 @@ final class AppModel: ObservableObject {
     @Published private(set) var report: CleanReport?
     @Published private(set) var disk: DiskUsage?
 
-    /// Folder treated as the home folder. Overridable with `-DustpanHome <path>` for demos and testing.
+    /// Folder treated as the home folder. Overridable with `-CleanerHome <path>` for demos and testing.
     let home: URL
-    /// Start scanning as soon as the window opens (`-DustpanAutoScan YES`).
-    /// `-DustpanFocus <category>` picks which category is shown first.
+    /// Start scanning as soon as the window opens (`-CleanerAutoScan YES`).
+    /// `-CleanerFocus <category>` picks which category is shown first.
     let scansOnLaunch: Bool
 
     private var task: Task<Void, Never>?
 
     init() {
         let defaults = UserDefaults.standard
-        if let override = defaults.string(forKey: "DustpanHome"), !override.isEmpty {
+        if let override = defaults.string(forKey: "CleanerHome"), !override.isEmpty {
             home = URL(fileURLWithPath: (override as NSString).expandingTildeInPath, isDirectory: true)
         } else {
             home = FileManager.default.homeDirectoryForCurrentUser
         }
-        scansOnLaunch = defaults.bool(forKey: "DustpanAutoScan")
-        if let raw = defaults.string(forKey: "DustpanFocus"), let category = CategoryID(rawValue: raw) {
+        scansOnLaunch = defaults.bool(forKey: "CleanerAutoScan")
+        if let raw = defaults.string(forKey: "CleanerFocus"), let category = CategoryID(rawValue: raw) {
             focus = category
         }
         disk = DiskUsage.current(for: home)

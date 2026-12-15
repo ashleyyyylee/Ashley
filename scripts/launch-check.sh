@@ -13,11 +13,11 @@ trap '[[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true' EXIT
 shoot() {  # shoot <name> [app arguments...]
   local name="$1"
   shift
-  dist/Dustpan.app/Contents/MacOS/Dustpan -DustpanHome "$demo" "$@" &
+  dist/Swift.app/Contents/MacOS/Swift -CleanerHome "$demo" "$@" &
   pid=$!
   sleep 8
   if ! kill -0 "$pid" 2>/dev/null; then
-    echo "::error::Dustpan quit while launching ($name)"
+    echo "::error::Swift quit while launching ($name)"
     exit 1
   fi
   screencapture -x "dist/screenshots/$name.png" || echo "::warning::Could not take the $name screenshot"
@@ -27,7 +27,7 @@ shoot() {  # shoot <name> [app arguments...]
 }
 
 shoot welcome
-shoot results -DustpanAutoScan YES
-shoot large-files -DustpanAutoScan YES -DustpanFocus largeFiles
+shoot results -CleanerAutoScan YES
+shoot large-files -CleanerAutoScan YES -CleanerFocus largeFiles
 
-echo "Dustpan launched and stayed running."
+echo "Swift launched and stayed running."

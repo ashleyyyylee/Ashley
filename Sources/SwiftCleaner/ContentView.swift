@@ -1,26 +1,39 @@
-import DustpanCore
+import AppKit
+import CleanerCore
 import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
     @State private var confirmingClean = false
 
+    private var showsActionBar: Bool {
+        model.phase == .scanning || model.phase == .results
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
-            Sidebar()
-                .frame(width: 280)
-            Divider()
-            VStack(spacing: 0) {
-                detail
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if model.phase == .scanning || model.phase == .results {
-                    Divider()
-                    ActionBar(confirmingClean: $confirmingClean)
+        ZStack {
+            BlueBackdrop()
+
+            HStack(spacing: 14) {
+                Sidebar()
+                    .frame(width: 284)
+                VStack(spacing: 14) {
+                    detail
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .glassPanel(cornerRadius: 22)
+                    if showsActionBar {
+                        ActionBar(confirmingClean: $confirmingClean)
+                            .glassPanel(cornerRadius: 22)
+                    }
                 }
             }
-            .background(Color(nsColor: .textBackgroundColor))
+            .padding([.horizontal, .bottom], 14)
+            .padding(.top, 4)
         }
-        .frame(minWidth: 900, minHeight: 580)
+        .frame(minWidth: 920, minHeight: 600)
+        .foregroundStyle(.white)
+        .tint(Theme.accent)
+        .preferredColorScheme(.dark)
         .confirmationDialog(
             "Clean \(ByteFormat.string(Cleaner.plannedBytes(model.selectedItems)))?",
             isPresented: $confirmingClean,
@@ -72,9 +85,20 @@ private struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 34, height: 34)
+                    .accessibilityHidden(true)
+                Text("Swift")
+                    .font(.title2.weight(.bold))
+            }
+            .padding(.leading, 2)
+
             StorageCard(disk: model.disk)
 
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 ForEach(CategoryID.allCases) { category in
                     CategoryRow(category: category)
                 }
@@ -85,7 +109,8 @@ private struct Sidebar: View {
             scanButton
         }
         .padding(14)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(maxHeight: .infinity)
+        .glassPanel(cornerRadius: 22)
     }
 
     @ViewBuilder
@@ -95,6 +120,7 @@ private struct Sidebar: View {
             Button(action: model.stopScan) {
                 Label("Stop Scanning", systemImage: "stop.fill").frame(maxWidth: .infinity)
             }
+            .glassButton()
             .controlSize(.large)
         case .welcome:
             EmptyView()
@@ -102,6 +128,7 @@ private struct Sidebar: View {
             Button(action: model.scan) {
                 Label("Scan Again", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
             }
+            .glassButton()
             .controlSize(.large)
             .disabled(model.phase == .cleaning)
         }
@@ -113,33 +140,33 @@ private struct StorageCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Storage")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            Text("STORAGE")
+                .font(.caption2.weight(.semibold))
+                .kerning(0.6)
+                .foregroundStyle(Theme.secondaryText)
             if let disk {
                 Text("\(ByteFormat.string(disk.available)) free")
                     .font(.title2.weight(.semibold))
                     .monospacedDigit()
-                ProgressView(value: disk.fractionUsed)
-                    .tint(disk.fractionUsed > 0.9 ? .red : .accentColor)
+                GlassBar(fraction: disk.fractionUsed, warning: disk.fractionUsed > 0.9)
                 Text("\(ByteFormat.string(disk.used)) used of \(ByteFormat.string(disk.total))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
             } else {
                 Text("Unavailable")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.white.opacity(0.10))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
         )
     }
 }
@@ -155,15 +182,16 @@ private struct CategoryRow: View {
     var body: some View {
         let info = category.info
         let result = model.results[category]
+        let isEmpty = result?.items.isEmpty ?? true
 
         HStack(spacing: 8) {
             CheckBox(state: model.checkState(of: category), label: "Select all \(info.title)") {
                 model.toggle(category)
             }
-            .disabled(result?.items.isEmpty ?? true || model.phase == .cleaning)
-            .opacity(result?.items.isEmpty ?? true ? 0.35 : 1)
+            .disabled(isEmpty || model.phase == .cleaning)
+            .opacity(isEmpty ? 0.4 : 1)
 
-            SymbolTile(symbol: info.symbol, tint: category.tint, size: 26)
+            SymbolTile(symbol: info.symbol, size: 26)
 
             Text(info.title)
                 .lineLimit(1)
@@ -175,8 +203,12 @@ private struct CategoryRow: View {
         .padding(.vertical, 6)
         .padding(.horizontal, 6)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(isFocused ? Color.accentColor.opacity(0.16) : Color.clear)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(isFocused ? 0.18 : 0))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(isFocused ? 0.30 : 0), lineWidth: 0.75)
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -193,14 +225,14 @@ private struct CategoryRow: View {
             switch result.status {
             case .permissionDenied:
                 Image(systemName: "lock.fill")
-                    .foregroundStyle(.secondary)
-                    .help("macOS did not allow Dustpan to look here")
+                    .foregroundStyle(Theme.secondaryText)
+                    .help("macOS did not allow Swift to look here")
             case .notPresent:
-                Text("—").foregroundStyle(.tertiary)
+                Text("—").foregroundStyle(Theme.tertiaryText)
             case .ok:
                 Text(result.items.isEmpty ? "None" : ByteFormat.string(result.totalSize))
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
             }
         } else if model.scanningCategory == category {
@@ -226,7 +258,7 @@ private struct ActionBar: View {
                     .monospacedDigit()
                 Text(caption(count: selected.count))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
             Spacer()
             Button {
@@ -234,14 +266,13 @@ private struct ActionBar: View {
             } label: {
                 Text("Clean").frame(minWidth: 90)
             }
-            .buttonStyle(.borderedProminent)
+            .glassButton(prominent: true)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .disabled(selected.isEmpty || model.phase != .results)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(.bar)
     }
 
     private func caption(count: Int) -> String {
@@ -258,27 +289,22 @@ private struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Circle()
-                .fill(Color.accentColor.gradient)
-                .frame(width: 96, height: 96)
-                .overlay(
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 44, weight: .medium))
-                        .foregroundStyle(.white)
-                )
-                .shadow(color: Color.accentColor.opacity(0.35), radius: 16, y: 8)
+            Image(systemName: "sparkles")
+                .font(.system(size: 46, weight: .medium))
+                .frame(width: 104, height: 104)
+                .glassPanel(cornerRadius: 52)
 
             Text("See what is taking up space")
                 .font(.largeTitle.weight(.semibold))
 
-            Text("Dustpan looks for app caches, logs, old downloads and large files.\nNothing is removed until you choose Clean.")
+            Text("Swift looks for app caches, logs, old downloads and large files.\nNothing is removed until you choose Clean.")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
 
             Button(action: model.scan) {
                 Text("Scan My Mac").frame(minWidth: 140)
             }
-            .buttonStyle(.borderedProminent)
+            .glassButton(prominent: true)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .padding(.top, 6)
@@ -297,12 +323,12 @@ private struct CategoryDetail: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                SymbolTile(symbol: info.symbol, tint: category.tint, size: 40)
+                SymbolTile(symbol: info.symbol, size: 42)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(info.title).font(.title2.weight(.semibold))
                     Text(info.summary)
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -314,13 +340,17 @@ private struct CategoryDetail: View {
                         Button(model.checkState(of: category) == .on ? "Deselect All" : "Select All") {
                             model.toggle(category)
                         }
-                        .buttonStyle(.link)
+                        .buttonStyle(.plain)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Theme.highlight)
                     }
                 }
             }
             .padding(18)
 
-            Divider()
+            Rectangle()
+                .fill(Color.white.opacity(0.16))
+                .frame(height: 1)
 
             content(result)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -338,16 +368,20 @@ private struct CategoryDetail: View {
             case .ok where result.items.isEmpty:
                 Placeholder(symbol: "checkmark.circle", title: "All clean", message: emptyMessage)
             case .ok:
-                List(result.items) { item in
-                    ItemRow(item: item)
+                ScrollView {
+                    LazyVStack(spacing: 4) {
+                        ForEach(result.items) { item in
+                            ItemRow(item: item)
+                        }
+                    }
+                    .padding(10)
                 }
-                .listStyle(.inset(alternatesRowBackgrounds: true))
             }
         } else if model.phase == .scanning {
             VStack(spacing: 10) {
                 ProgressView()
                 Text(model.scanningCategory == category ? "Scanning…" : "Waiting to scan…")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
         } else {
             Placeholder(symbol: "magnifyingglass", title: "Not scanned", message: "Run a scan to see what is here.")
@@ -366,6 +400,7 @@ private struct CategoryDetail: View {
 private struct ItemRow: View {
     @EnvironmentObject private var model: AppModel
     let item: ScanItem
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -382,25 +417,31 @@ private struct ItemRow: View {
                     .truncationMode(.middle)
                 Text(Finder.subtitle(for: item))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
             Spacer(minLength: 8)
             Text(ByteFormat.string(item.size))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
                 .monospacedDigit()
             Button {
                 Finder.reveal(item)
             } label: {
                 Image(systemName: "magnifyingglass.circle")
+                    .foregroundStyle(Theme.secondaryText)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
             .help("Show in Finder")
             .accessibilityLabel("Show \(item.name) in Finder")
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 7)
+        .padding(.horizontal, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(isHovered ? 0.16 : 0.07))
+        )
+        .onHover { isHovered = $0 }
         .contextMenu {
             Button("Show in Finder") { Finder.reveal(item) }
             Button(model.isSelected(item) ? "Deselect" : "Select") { model.toggle(item) }
@@ -417,10 +458,10 @@ private struct Placeholder: View {
         VStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 40, weight: .light))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Theme.tertiaryText)
             Text(title).font(.title3.weight(.semibold))
             Text(message)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
         }
         .padding(30)
@@ -436,18 +477,19 @@ private struct PermissionNotice: View {
         VStack(spacing: 10) {
             Image(systemName: "lock.shield")
                 .font(.system(size: 40, weight: .light))
-                .foregroundStyle(.secondary)
-            Text("Dustpan is not allowed to look here")
+                .foregroundStyle(Theme.secondaryText)
+            Text("Swift is not allowed to look here")
                 .font(.title3.weight(.semibold))
             Text(needsFullDiskAccess
-                ? "macOS keeps the Trash private. To include it, turn on Dustpan under Privacy & Security → Full Disk Access, then scan again."
-                : "Allow Dustpan to use this folder under Privacy & Security → Files and Folders, then scan again.")
-                .foregroundStyle(.secondary)
+                ? "macOS keeps the Trash private. To include it, turn on Swift under Privacy & Security → Full Disk Access, then scan again."
+                : "Allow Swift to use this folder under Privacy & Security → Files and Folders, then scan again.")
+                .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 380)
             Button("Open Privacy Settings") {
                 Finder.openPrivacySettings(fullDiskAccess: needsFullDiskAccess)
             }
+            .glassButton()
             .padding(.top, 4)
         }
         .padding(30)
@@ -460,10 +502,10 @@ private struct CleaningView: View {
     var body: some View {
         VStack(spacing: 14) {
             Text("Cleaning…").font(.title2.weight(.semibold))
-            ProgressView(value: model.cleanProgress)
+            GlassBar(fraction: model.cleanProgress)
                 .frame(width: 280)
             Text("\(Int(model.cleanProgress * 100))%")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
                 .monospacedDigit()
         }
         .padding(40)
@@ -477,9 +519,11 @@ private struct FinishedView: View {
         let report = model.report ?? CleanReport()
 
         VStack(spacing: 14) {
-            Image(systemName: report.failures.isEmpty ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .font(.system(size: 60))
-                .foregroundStyle(report.failures.isEmpty ? Color.green : Color.orange)
+            Image(systemName: report.failures.isEmpty ? "checkmark" : "exclamationmark")
+                .font(.system(size: 40, weight: .semibold))
+                .foregroundStyle(report.failures.isEmpty ? Color.white : Color.orange)
+                .frame(width: 92, height: 92)
+                .glassPanel(cornerRadius: 46)
 
             Text(headline(report))
                 .font(.largeTitle.weight(.semibold))
@@ -487,7 +531,7 @@ private struct FinishedView: View {
 
             if report.trashedBytes > 0 {
                 Text("\(ByteFormat.string(report.trashedBytes)) was moved to the Trash. Empty the Trash to get that space back.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center)
             }
 
@@ -504,7 +548,7 @@ private struct FinishedView: View {
                                     Text(failure.item.name).lineLimit(1).truncationMode(.middle)
                                     Text(failure.reason)
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Theme.secondaryText)
                                 }
                             }
                         }
@@ -515,15 +559,18 @@ private struct FinishedView: View {
                 .padding(12)
                 .frame(maxWidth: 440)
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.white.opacity(0.10))
                 )
             }
 
-            Button("Done", action: model.dismissReport)
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
-                .padding(.top, 6)
+            Button(action: model.dismissReport) {
+                Text("Done").frame(minWidth: 90)
+            }
+            .glassButton(prominent: true)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+            .padding(.top, 6)
         }
         .padding(40)
     }

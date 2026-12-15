@@ -1,7 +1,7 @@
 #!/bin/bash
-# Creates a pretend home folder full of harmless clutter, for trying Dustpan without touching real files:
+# Creates a pretend home folder full of harmless clutter, for trying Swift without touching real files:
 #   ./scripts/make-demo-home.sh /tmp/demo-home
-#   open dist/Dustpan.app --args -DustpanHome /tmp/demo-home
+#   open dist/Swift.app --args -CleanerHome /tmp/demo-home
 set -euo pipefail
 
 home="${1:?usage: make-demo-home.sh <folder>}"
