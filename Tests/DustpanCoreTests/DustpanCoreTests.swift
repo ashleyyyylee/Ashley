@@ -265,6 +265,25 @@ final class DustpanCoreTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: home.appendingPathComponent("Downloads/a.zip").path))
     }
 
+    #if canImport(Darwin)
+    func testPersonalFilesGoToTheRealTrash() throws {
+        let name = "dustpan-test-\(UUID().uuidString).zip"
+        let file = try write("Downloads/\(name)", bytes: 1_000)
+        let cleaner = Cleaner(allowedRoots: scanner().removableRoots)
+
+        let report = cleaner.clean([item("Downloads/\(name)", .oldDownloads, size: 1_000)])
+
+        XCTAssertTrue(report.failures.isEmpty, "\(report.failures.map(\.reason))")
+        XCTAssertEqual(report.trashedBytes, 1_000)
+        XCTAssertFalse(fm.fileExists(atPath: file.path))
+
+        // Tidy up the Trash if macOS lets us see it.
+        if let trash = fm.urls(for: .trashDirectory, in: .userDomainMask).first {
+            try? fm.removeItem(at: trash.appendingPathComponent(name))
+        }
+    }
+    #endif
+
     func testPlanRemovesDuplicatesAndNestedSelections() {
         let folder = item("Downloads/project", .oldDownloads, size: 900)
         let inside = item("Downloads/project/render.mov", .largeFiles, size: 800)

@@ -28,10 +28,15 @@ jobs:
         run: UNIVERSAL=1 ./scripts/build-app.sh
 
       - name: Launch check
-        env:
-          # Put [screenshots] in a commit message to print the screenshots into this log.
-          SCREENSHOTS_IN_LOG: ${{ contains(github.event.head_commit.message, '[screenshots]') && '1' || '0' }}
         run: ./scripts/launch-check.sh
+
+      - name: Clean flow check
+        run: ./scripts/ui-clean-check.sh
+
+      # Put [screenshots] in a commit message to print the screenshots into this log.
+      - name: Print screenshots
+        if: always() && contains(github.event.head_commit.message, '[screenshots]')
+        run: ./scripts/print-screenshots.sh
 
       - name: Upload app
         uses: actions/upload-artifact@v4

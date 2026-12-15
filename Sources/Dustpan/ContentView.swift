@@ -198,7 +198,7 @@ private struct CategoryRow: View {
             case .notPresent:
                 Text("—").foregroundStyle(.tertiary)
             case .ok:
-                Text(result.items.isEmpty ? "Clean" : ByteFormat.string(result.totalSize))
+                Text(result.items.isEmpty ? "None" : ByteFormat.string(result.totalSize))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()

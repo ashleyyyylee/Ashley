@@ -1,0 +1,73 @@
+#!/bin/bash
+# Drives the real app through Scan -> Clean -> confirm on a demo home folder (never real files),
+# then checks on disk that only the ticked junk was removed. Needs Accessibility permission for osascript.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+demo="$(mktemp -d)/home"
+./scripts/make-demo-home.sh "$demo"
+mkdir -p dist/screenshots
+
+dist/Dustpan.app/Contents/MacOS/Dustpan -DustpanHome "$demo" -DustpanAutoScan YES &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+sleep 8
+
+press() {  # press <button name>: clicks that button in the app's confirmation sheet if one is open, else its window
+  osascript - "$1" "$pid" <<'OSA'
+on run argv
+  set wanted to item 1 of argv
+  set appPid to (item 2 of argv) as integer
+  tell application "System Events"
+    tell (first process whose unix id is appPid)
+      set frontmost to true
+      if (count of sheets of window 1) > 0 then
+        set container to sheet 1 of window 1
+      else
+        set container to window 1
+      end if
+      set found to missing value
+      repeat with candidate in (entire contents of container)
+        try
+          if (role of candidate is "AXButton") and (name of candidate is wanted) then set found to contents of candidate
+        end try
+      end repeat
+      if found is missing value then error "No button named " & wanted
+      click found
+    end tell
+  end tell
+end run
+OSA
+}
+
+press "Clean"
+sleep 2
+screencapture -x dist/screenshots/confirm.png || true
+press "Clean"
+sleep 5
+screencapture -x dist/screenshots/finished.png || true
+
+fail=0
+gone() { if [[ -e "$demo/$1" ]]; then echo "::error::Should have been removed: $1"; fail=1; fi; }
+kept() { if [[ ! -e "$demo/$1" ]]; then echo "::error::Should have been kept: $1"; fail=1; fi; }
+
+gone "Library/Caches/com.spotify.client"
+gone "Library/Caches/com.google.Chrome"
+gone "Library/Caches/us.zoom.xos"
+gone "Library/Logs/DiagnosticReports"
+gone "Library/Logs/Example App"
+gone "Library/Developer/Xcode/DerivedData/Example-abc123"
+gone ".npm/_cacache/content"
+kept "Library/Caches"
+kept "Library/Caches/com.apple.Safari/system-managed.bin"
+kept "Library/Logs"
+kept ".Trash/Old export.mov"
+kept "Downloads/Installer.dmg"
+kept "Movies/Exports/Final cut v3.mov"
+kept "Documents/Backups/Archive 2023.zip"
+kept "Desktop/Screen Recording.mov"
+kept "Documents/Notes.txt"
+
+if ! kill -0 "$pid" 2>/dev/null; then echo "::error::Dustpan quit during cleaning"; fail=1; fi
+[[ "$fail" == "0" ]] && echo "Clean flow removed the ticked junk and nothing else."
+exit "$fail"
