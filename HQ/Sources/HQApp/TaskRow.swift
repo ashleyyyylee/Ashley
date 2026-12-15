@@ -123,6 +123,7 @@ struct TaskRow: View {
                 }
                 TaskActions(task: task)
                     .opacity(hovering ? 1 : 0)
+                    .allowsHitTesting(hovering)
             }
         }
         .padding(.horizontal, 16)
