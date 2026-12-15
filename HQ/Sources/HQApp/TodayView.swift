@@ -14,7 +14,7 @@ struct TodayView: View {
 
         Page {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(greeting), \(name)").font(.hqTitle)
+                Text("Today").font(.hqTitle)
                 Text(today.longLabel).font(.system(size: 13)).foregroundStyle(.secondary)
             }
 

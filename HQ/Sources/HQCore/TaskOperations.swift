@@ -76,6 +76,20 @@ extension HQData {
         HQData.sorted(openTasks.filter { $0.due?.day == day })
     }
 
+    /// Open tasks whose deadline is within `days` from today (or already passed), soonest first.
+    public func deadlines(today: Day, within days: Int) -> [TaskItem] {
+        tasks.filter { task in
+            guard !task.isCompleted, let left = task.daysToDeadline(today: today) else { return false }
+            return left <= days
+        }
+        .sorted { ($0.deadline!, $0.priority, $0.order) < ($1.deadline!, $1.priority, $1.order) }
+    }
+
+    /// Open tasks with a deadline on `day`.
+    public func deadlines(on day: Day) -> [TaskItem] {
+        tasks.filter { !$0.isCompleted && $0.deadline == day }.sorted { ($0.priority, $0.order) < ($1.priority, $1.order) }
+    }
+
     public func pinned(today: Day) -> [TaskItem] {
         HQData.sorted(tasks.filter { !$0.isCompleted && $0.pinnedOn == today })
     }
@@ -178,7 +192,8 @@ extension HQData {
         }
         let task = TaskItem(title: parsed.title.isEmpty ? "Untitled" : parsed.title,
                             worldID: placement.worldID, projectID: placement.projectID, sectionID: placement.sectionID,
-                            priority: parsed.priority ?? 4, due: parsed.due, recurrence: parsed.recurrence,
+                            priority: parsed.priority ?? 4, due: parsed.due, deadline: parsed.deadline,
+                            reminders: parsed.reminders, recurrence: parsed.recurrence,
                             recurrenceText: parsed.recurrenceText, labels: parsed.labels,
                             order: nextOrder(in: placement), createdAt: now)
         tasks.append(task)
@@ -225,7 +240,16 @@ extension HQData {
         completions.append(CompletionRecord(taskID: task.id, title: task.title, worldID: task.worldID,
                                             projectID: task.projectID, completedAt: now))
         if let rule = task.recurrence, let due = task.due {
-            tasks[index].due = Due(day: rule.nextDue(from: due.day, completedOn: today), time: due.time)
+            let next = rule.nextDue(from: due.day, completedOn: today)
+            let shift = due.day.days(to: next)
+            tasks[index].due = Due(day: next, time: due.time)
+            // The deadline and any fixed-time reminders move along with it.
+            tasks[index].deadline = task.deadline?.adding(days: shift)
+            tasks[index].reminders = task.reminders.map { reminder in
+                var reminder = reminder
+                if let at = reminder.at { reminder.at = Due(day: at.day.adding(days: shift), time: at.time) }
+                return reminder
+            }
             tasks[index].pinnedOn = nil
             // Subtasks of a repeating task start fresh each time.
             for i in tasks.indices where tasks[i].parentID == id { tasks[i].completedAt = nil }
@@ -256,6 +280,23 @@ extension HQData {
             return
         }
         tasks[index].due = Due(day: day, time: tasks[index].due?.time)
+    }
+
+    public mutating func setDeadline(_ id: UUID, to day: Day?) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        tasks[index].deadline = day
+    }
+
+    public mutating func addReminder(_ reminder: TaskReminder, to id: UUID) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        guard !tasks[index].reminders.contains(where: { $0.minutesBefore == reminder.minutesBefore && $0.at == reminder.at })
+        else { return }
+        tasks[index].reminders.append(reminder)
+    }
+
+    public mutating func removeReminder(_ reminderID: UUID, from id: UUID) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        tasks[index].reminders.removeAll { $0.id == reminderID }
     }
 
     /// Moves every overdue task to `day`.

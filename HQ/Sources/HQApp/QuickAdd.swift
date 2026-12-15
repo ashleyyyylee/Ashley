@@ -121,8 +121,14 @@ struct QuickAddView: View {
             Chip(icon: "calendar", text: due.label(today: model.today),
                  tint: due.day < model.today ? .hqRed : .hqGreen)
         }
+        if let deadline = p.deadline {
+            Chip(icon: "flag.checkered", text: "Deadline " + Due.dayLabel(deadline, today: model.today), tint: .hqAmber)
+        }
         if let rule = p.recurrence {
             Chip(icon: "arrow.triangle.2.circlepath", text: rule.summary, tint: .secondary)
+        }
+        ForEach(p.reminders) { reminder in
+            Chip(icon: "bell", text: reminder.label(today: model.today), tint: .secondary)
         }
         if let priority = p.priority, priority < 4 {
             Chip(icon: "flag.fill", text: "P\(priority)", tint: .priority(priority))

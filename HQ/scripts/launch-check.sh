@@ -24,9 +24,10 @@ shoot() {  # shoot <name> [app arguments...]
   pid=""
 }
 
-shoot today-dark -appearance dark
-shoot today-light -appearance light
-shoot today-by-world -appearance dark -todayGrouping worlds
+shoot home-dark -appearance dark
+shoot home-light -appearance light
+shoot today -appearance dark -HQRoute today
+shoot today-by-world -appearance dark -HQRoute today -todayGrouping worlds
 shoot upcoming -appearance dark -HQRoute upcoming
 shoot board -appearance dark -HQRoute board
 shoot project-list -appearance light -HQRoute project

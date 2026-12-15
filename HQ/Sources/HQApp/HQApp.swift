@@ -46,6 +46,7 @@ struct HQApp: App {
                 Button("Import from Todoist…") { model.showingImport = true }
             }
             CommandMenu("Go") {
+                Button("Home") { model.route = .home }.keyboardShortcut("0")
                 Button("Today") { model.route = .today }.keyboardShortcut("1")
                 Button("Upcoming") { model.route = .upcoming }.keyboardShortcut("2")
                 Button("Inbox") { model.route = .inbox }.keyboardShortcut("3")
@@ -114,11 +115,13 @@ struct SettingsView: View {
     @AppStorage("quickAddShortcut") var shortcut = ShortcutPreset.optionSpace.rawValue
     @AppStorage("morningSummary") var morningSummary = true
     @AppStorage("morningSummaryHour") var summaryHour = 8
+    @AppStorage("dailyGoal") var dailyGoal = 10
 
     var body: some View {
         Form {
             Section("You") {
-                TextField("Name on the Today screen", text: $name)
+                TextField("Name on the Home screen", text: $name)
+                Stepper("Daily goal: \(dailyGoal) tasks", value: $dailyGoal, in: 1...50)
             }
             Section("Look") {
                 Picker("Appearance", selection: $appearance) {
@@ -144,7 +147,7 @@ struct SettingsView: View {
             } header: {
                 Text("Reminders")
             } footer: {
-                Text("Tasks with a time also remind you at that time.")
+                Text("Tasks with a time also remind you at that time. Add more reminders to any task, like “!30m” or “!fri 9am”.")
             }
             Section("Your data") {
                 LabeledContent("Saved in") {

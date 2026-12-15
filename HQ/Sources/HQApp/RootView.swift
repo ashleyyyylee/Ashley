@@ -39,6 +39,7 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         switch model.route {
+        case .home: HomeView()
         case .today: TodayView()
         case .upcoming: UpcomingView()
         case .inbox: InboxView()
@@ -108,11 +109,15 @@ struct SidebarView: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 16)
 
+            SidebarRow(icon: "square.grid.2x2", title: "Home", selected: model.route == .home) { model.route = .home }
             SidebarRow(icon: "plus.circle", title: "New task", trailing: ShortcutPreset.current.label, selected: false) {
                 model.showQuickAdd()
             }
-            .padding(.bottom, 8)
 
+            SectionLabel("Tasks")
+                .padding(.horizontal, 10)
+                .padding(.top, 22)
+                .padding(.bottom, 6)
             SidebarRow(icon: "sun.max", title: "Today",
                        count: data.due(on: today).count + data.overdue(today: today).count,
                        selected: model.route == .today) { model.route = .today }

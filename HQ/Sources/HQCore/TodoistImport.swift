@@ -119,6 +119,8 @@ public struct TodoistTask: Decodable, Sendable, Equatable {
     /// Todoist's API numbers priority the other way round: 4 is the most urgent ("p1").
     public var priority: Int
     public var due: TodoistDue?
+    /// "yyyy-MM-dd" from Todoist's `deadline.date`.
+    public var deadline: String?
     public var labels: [String]
     public var order: Int
     public var addedAt: String?
@@ -126,7 +128,7 @@ public struct TodoistTask: Decodable, Sendable, Equatable {
     public var commentCount: Int
 
     public init(id: String, projectID: String, sectionID: String? = nil, parentID: String? = nil, content: String,
-                description: String = "", priority: Int = 1, due: TodoistDue? = nil, labels: [String] = [],
+                description: String = "", priority: Int = 1, due: TodoistDue? = nil, deadline: String? = nil, labels: [String] = [],
                 order: Int = 0, addedAt: String? = nil, completedAt: String? = nil, commentCount: Int = 0) {
         self.id = id
         self.projectID = projectID
@@ -136,6 +138,7 @@ public struct TodoistTask: Decodable, Sendable, Equatable {
         self.description = description
         self.priority = priority
         self.due = due
+        self.deadline = deadline
         self.labels = labels
         self.order = order
         self.addedAt = addedAt
@@ -153,6 +156,7 @@ public struct TodoistTask: Decodable, Sendable, Equatable {
         description = c.string("description") ?? ""
         priority = c.int("priority") ?? 1
         due = (try? c.decodeIfPresent(TodoistDue.self, forKey: AnyKey("due"))) ?? nil
+        deadline = (try? c.nestedContainer(keyedBy: AnyKey.self, forKey: AnyKey("deadline")))?.string("date")
         labels = ((try? c.decodeIfPresent([String].self, forKey: AnyKey("labels"))) ?? nil) ?? []
         order = c.int("child_order") ?? c.int("order") ?? 0
         addedAt = c.string("added_at") ?? c.string("created_at")
@@ -504,6 +508,7 @@ public enum TodoistImporter {
                                 sectionID: task.sectionID.flatMap { sectionIDs[$0] },
                                 priority: min(4, max(1, 5 - task.priority)), labels: task.labels, order: task.order,
                                 createdAt: date(task.addedAt) ?? now, todoistID: task.id)
+            item.deadline = task.deadline.flatMap { Day(iso: String($0.prefix(10))) }
             if let label = inboxLabel[task.projectID], !item.labels.contains(label) { item.labels.append(label) }
             if let parent = topAncestor(task) {
                 guard let parentID = taskIDs[parent] else { continue }

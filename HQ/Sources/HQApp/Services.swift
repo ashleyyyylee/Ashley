@@ -125,7 +125,7 @@ enum Notifier {
             guard let due = task.due, due.time != nil else { return nil }
             let date = due.date(calendar: calendar)
             return date > now && date < horizon ? (task, date) : nil
-        }.sorted { $0.1 < $1.1 }.prefix(50)
+        }.sorted { $0.1 < $1.1 }.prefix(30)
 
         for (task, date) in timed {
             let content = UNMutableNotificationContent()
@@ -138,18 +138,42 @@ enum Notifier {
                                                   trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
 
+        // Custom reminders. macOS keeps at most 64 pending, so the soonest win.
+        let reminders = data.tasks.filter { !$0.isCompleted }.flatMap { task in
+            task.reminders.compactMap { reminder -> (TaskItem, TaskReminder, Date)? in
+                guard let date = reminder.fireDate(for: task), date > now, date < horizon else { return nil }
+                return (task, reminder, date)
+            }
+        }.sorted { $0.2 < $1.2 }.prefix(25)
+
+        for (task, reminder, date) in reminders {
+            let content = UNMutableNotificationContent()
+            content.title = task.title
+            var body: [String] = []
+            if let due = task.due { body.append(due.label(today: today)) }
+            if let deadline = task.deadline { body.append("deadline " + Due.dayLabel(deadline, today: today)) }
+            content.body = body.isEmpty ? "Reminder" : body.joined(separator: " · ")
+            content.sound = .default
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            requests.append(UNNotificationRequest(identifier: "reminder-\(reminder.id.uuidString)", content: content,
+                                                  trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+        }
+
         let defaults = UserDefaults.standard
         if defaults.object(forKey: "morningSummary") as? Bool ?? true {
             let hour = defaults.object(forKey: "morningSummaryHour") as? Int ?? 8
             for offset in 0..<7 {
                 let day = today.adding(days: offset)
                 let tasks = data.due(on: day) + (offset == 0 ? data.overdue(today: today) : [])
-                guard !tasks.isEmpty else { continue }
+                let deadlines = data.deadlines(on: day)
+                guard !tasks.isEmpty || !deadlines.isEmpty else { continue }
                 let date = Due(day: day, time: TimeOfDay(hour: hour)).date(calendar: calendar)
                 guard date > now else { continue }
                 let content = UNMutableNotificationContent()
                 content.title = tasks.count == 1 ? "1 task today" : "\(tasks.count) tasks today"
-                content.body = tasks.prefix(3).map(\.title).joined(separator: " · ")
+                var lines = deadlines.prefix(2).map { "Deadline: " + $0.title }
+                lines += tasks.prefix(3).map(\.title)
+                content.body = lines.joined(separator: " · ")
                 let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
                 requests.append(UNNotificationRequest(identifier: "summary-\(day.iso)", content: content,
                                                       trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))

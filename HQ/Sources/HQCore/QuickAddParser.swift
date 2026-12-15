@@ -2,7 +2,7 @@ import Foundation
 
 /// What quick add understood from a line like "invoice brand deal fri 3pm p1 #Chase/Deals @admin every month".
 public struct ParsedTask: Equatable, Sendable {
-    public enum TokenKind: String, Sendable { case date, time, recurrence, priority, project, label }
+    public enum TokenKind: String, Sendable { case date, time, recurrence, priority, project, label, deadline, reminder }
 
     public struct Token: Equatable, Sendable {
         public var kind: TokenKind
@@ -11,6 +11,10 @@ public struct ParsedTask: Equatable, Sendable {
 
     public var title: String
     public var due: Due?
+    /// From "{dec 20}" or "deadline fri".
+    public var deadline: Day? = nil
+    /// From "!30m", "!1h before", "!3pm", "!fri 9am".
+    public var reminders: [TaskReminder] = []
     public var recurrence: RecurrenceRule?
     public var recurrenceText: String?
     /// 1...4, nil when not typed.
@@ -45,9 +49,69 @@ public struct QuickAddParser {
             result.tokens.append(.init(kind: kind, text: words[start..<(start + length)].joined(separator: " ")))
         }
 
+        // Reminders typed as a bare time ("!3pm") land on the due day, known only at the end.
+        var reminderTimes: [TimeOfDay] = []
+
         var i = 0
         while i < words.count {
             let word = lower[i]
+
+            // Deadline: "{dec 20}", "{fri}"
+            if result.deadline == nil, word.hasPrefix("{"),
+               let end = (i..<words.count).first(where: { lower[$0].hasSuffix("}") }) {
+                var inner = Array(lower[i...end])
+                inner[0] = String(inner[0].dropFirst())
+                inner[inner.count - 1] = String(inner[inner.count - 1].dropLast())
+                inner = inner.filter { !$0.isEmpty }
+                if !inner.isEmpty, let (d, length) = matchDate(inner, at: 0), length == inner.count {
+                    result.deadline = d
+                    consume(i, end - i + 1, .deadline)
+                    i = end + 1
+                    continue
+                }
+            }
+            // Deadline: "deadline fri", "deadline: 20 dec"
+            if result.deadline == nil, word == "deadline" || word == "deadline:", i + 1 < words.count,
+               let (d, length) = matchDate(lower, at: i + 1) {
+                result.deadline = d
+                consume(i, length + 1, .deadline)
+                i += length + 1
+                continue
+            }
+            // Reminder: "!30m", "!1h before", "!30 min before", "!3pm", "!fri 9am"
+            if word.hasPrefix("!"), word.count > 1 {
+                var rest = lower
+                rest[i] = String(word.dropFirst())
+                var minutes: Int?
+                var length = 0
+                if let m = Self.offsetMinutes(rest[i]) {
+                    minutes = m; length = 1
+                } else if let n = Int(rest[i]), i + 1 < words.count, let per = Self.offsetUnit(rest[i + 1]) {
+                    minutes = n * per; length = 2
+                }
+                if let minutes {
+                    if i + length < words.count, rest[i + length] == "before" { length += 1 }
+                    result.reminders.append(TaskReminder(minutesBefore: minutes))
+                    consume(i, length, .reminder)
+                    i += length
+                    continue
+                }
+                if let (t, n) = matchTime(rest, at: i) {
+                    reminderTimes.append(t)
+                    consume(i, n, .reminder)
+                    i += n
+                    continue
+                }
+                if let (d, n) = matchDate(rest, at: i) {
+                    var t: TimeOfDay?
+                    var tn = 0
+                    if i + n < words.count, let (tt, l) = matchTime(rest, at: i + n) { t = tt; tn = l }
+                    result.reminders.append(TaskReminder(at: Due(day: d, time: t ?? TaskReminder.defaultHour)))
+                    consume(i, n + tn, .reminder)
+                    i += n + tn
+                    continue
+                }
+            }
 
             if word.hasPrefix("#"), word.count > 1 {
                 let path = String(words[i].dropFirst()).trimmingCharacters(in: CharacterSet(charactersIn: ",;"))
@@ -103,7 +167,28 @@ public struct QuickAddParser {
         }
         if day == nil, time != nil { day = today }
         if let day { result.due = Due(day: day, time: time) }
+        for t in reminderTimes {
+            result.reminders.append(TaskReminder(at: Due(day: day ?? today, time: t)))
+        }
         return result
+    }
+
+    /// "30m", "30min", "1h", "2hrs", "1d" → minutes.
+    static func offsetMinutes(_ word: String) -> Int? {
+        let digits = word.prefix(while: \.isNumber)
+        guard !digits.isEmpty, let n = Int(digits) else { return nil }
+        let unit = word.dropFirst(digits.count)
+        guard !unit.isEmpty, let per = offsetUnit(String(unit)) else { return nil }
+        return n * per
+    }
+
+    static func offsetUnit(_ word: String) -> Int? {
+        switch word {
+        case "m", "min", "mins", "minute", "minutes": return 1
+        case "h", "hr", "hrs", "hour", "hours": return 60
+        case "d", "day", "days": return 1440
+        default: return nil
+        }
     }
 
     // MARK: - Dates

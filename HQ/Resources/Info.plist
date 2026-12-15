@@ -26,6 +26,10 @@
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>HQ shows your calendar events next to your tasks. It only reads them.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>HQ shows your calendar events next to your tasks. It only reads them.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

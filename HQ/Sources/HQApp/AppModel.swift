@@ -3,7 +3,7 @@ import SwiftUI
 import HQCore
 
 enum Route: Hashable {
-    case today, upcoming, inbox, completed
+    case home, today, upcoming, inbox, completed
     case world(UUID)
     case project(UUID)
 }
@@ -14,7 +14,7 @@ final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     @Published private(set) var data: HQData
-    @Published var route: Route = .today
+    @Published var route: Route = .home
     @Published private(set) var today = Day(Date())
     /// The task open in the detail sheet.
     @Published var editing: TaskItem?
@@ -135,10 +135,11 @@ final class AppModel: ObservableObject {
 
     // MARK: Screenshots and demo
 
-    /// `-HQRoute upcoming|inbox|completed|world|project|board|detail|import|quickadd` opens a screen at launch.
+    /// `-HQRoute today|upcoming|inbox|completed|world|project|board|detail|import|quickadd` opens a screen at launch.
     private func applyLaunchOptions(_ defaults: UserDefaults) {
         guard let option = defaults.string(forKey: "HQRoute") else { return }
         switch option {
+        case "today": route = .today
         case "upcoming": route = .upcoming
         case "inbox": route = .inbox
         case "completed": route = .completed

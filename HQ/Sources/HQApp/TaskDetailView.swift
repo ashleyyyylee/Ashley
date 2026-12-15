@@ -13,6 +13,9 @@ struct TaskDetailView: View {
     @State var time: Date
     @State var repeatText: String
     @State var labelsText: String
+    @State var hasDeadline: Bool
+    @State var deadlineDate: Date
+    @State var newReminder = ""
     @State var newSubtask = ""
     @State var newComment = ""
 
@@ -25,6 +28,34 @@ struct TaskDetailView: View {
         _time = State(initialValue: Due(day: due.day, time: due.time ?? TimeOfDay(hour: 9)).date())
         _repeatText = State(initialValue: task.recurrenceText ?? task.recurrence?.summary.lowercased() ?? "")
         _labelsText = State(initialValue: task.labels.joined(separator: ", "))
+        _hasDeadline = State(initialValue: task.deadline != nil)
+        _deadlineDate = State(initialValue: (task.deadline ?? task.due?.day ?? Day(Date()).adding(days: 7)).date())
+    }
+
+    /// "30m", "1h", "1 day", "fri 9am", "3pm" typed in the reminder field.
+    private var parsedReminder: TaskReminder? {
+        let text = newReminder.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        let parsed = QuickAddParser(today: model.today).parse("!" + text)
+        guard parsed.title.isEmpty, var reminder = parsed.reminders.first else { return nil }
+        // A bare time means that time on the task's own day.
+        if let at = reminder.at, Self.isBareTime(text) {
+            reminder.at = Due(day: hasDate ? Day(day) : model.today, time: at.time)
+        }
+        return reminder
+    }
+
+    private static func isBareTime(_ text: String) -> Bool {
+        var t = text.lowercased().replacingOccurrences(of: " ", with: "")
+        if t.hasPrefix("at") { t = String(t.dropFirst(2)) }
+        if t == "noon" || t == "midnight" { return true }
+        if t.hasSuffix("am") || t.hasSuffix("pm") { t = String(t.dropLast(2)) } else if !t.contains(":") { return false }
+        return !t.isEmpty && t.allSatisfy { $0.isNumber || $0 == ":" || $0 == "." }
+    }
+
+    private func addReminder(_ reminder: TaskReminder) {
+        guard !draft.reminders.contains(where: { $0.minutesBefore == reminder.minutesBefore && $0.at == reminder.at }) else { return }
+        draft.reminders.append(reminder)
     }
 
     private var parsedRule: RecurrenceRule? {
@@ -71,6 +102,21 @@ struct TaskDetailView: View {
                                         }
                                     }
                                 }
+                            }
+                            GridRow {
+                                fieldLabel("Deadline")
+                                HStack(spacing: 10) {
+                                    Toggle("", isOn: $hasDeadline).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                                    if hasDeadline {
+                                        DatePicker("", selection: $deadlineDate, displayedComponents: .date).labelsHidden().fixedSize()
+                                        Text("the day it must be done by")
+                                            .font(.system(size: 11.5)).foregroundStyle(Color.hqTertiary)
+                                    }
+                                }
+                            }
+                            GridRow {
+                                fieldLabel("Reminders")
+                                reminderEditor
                             }
                             GridRow {
                                 fieldLabel("Repeat")
@@ -145,12 +191,62 @@ struct TaskDetailView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
         }
-        .frame(width: 580, height: 640)
+        .frame(width: 600, height: 700)
         .background(Color.hqPanel)
     }
 
+    private var reminderEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !draft.reminders.isEmpty {
+                FlowRow(spacing: 6) {
+                    ForEach(draft.reminders) { reminder in
+                        HStack(spacing: 5) {
+                            Image(systemName: "bell").font(.system(size: 9.5))
+                            Text(reminder.label(today: model.today)).font(.system(size: 11.5))
+                            Button {
+                                draft.reminders.removeAll { $0.id == reminder.id }
+                            } label: {
+                                Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.hqTertiary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.hqCard, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.hqStroke))
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                TextField("e.g. 30m, 1h, 1 day, fri 9am", text: $newReminder)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit {
+                        if let r = parsedReminder { addReminder(r); newReminder = "" }
+                    }
+                Menu("Add") {
+                    Button("At due time") { addReminder(TaskReminder(minutesBefore: 0)) }
+                    Button("15 min before") { addReminder(TaskReminder(minutesBefore: 15)) }
+                    Button("30 min before") { addReminder(TaskReminder(minutesBefore: 30)) }
+                    Button("1 hr before") { addReminder(TaskReminder(minutesBefore: 60)) }
+                    Button("1 day before") { addReminder(TaskReminder(minutesBefore: 1440)) }
+                }
+                .fixedSize()
+            }
+            if !newReminder.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(parsedReminder.map { "Press Return to add: " + $0.label(today: model.today) }
+                     ?? "Not understood. Try “30m”, “2h”, “1 day” or “fri 9am”.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(parsedReminder == nil ? Color.hqAmber : Color.secondary)
+            }
+            if !hasDate && draft.reminders.contains(where: { $0.minutesBefore != nil }) {
+                Text("“Before” reminders need a date.").font(.system(size: 11.5)).foregroundStyle(Color.hqAmber)
+            }
+        }
+    }
+
     private func fieldLabel(_ text: String) -> some View {
-        Text(text).font(.system(size: 12.5)).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+        Text(text).font(.system(size: 12.5)).foregroundStyle(.secondary).frame(width: 72, alignment: .leading)
     }
 
     private var subtasks: some View {
@@ -244,6 +340,10 @@ struct TaskDetailView: View {
             task.due = Due(day: rule.first(onOrAfter: model.today))
         } else {
             task.due = nil
+        }
+        task.deadline = hasDeadline ? Day(deadlineDate) : nil
+        if let r = parsedReminder, !task.reminders.contains(where: { $0.minutesBefore == r.minutesBefore && $0.at == r.at }) {
+            task.reminders.append(r)
         }
         task.labels = labelsText.split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "@")) }

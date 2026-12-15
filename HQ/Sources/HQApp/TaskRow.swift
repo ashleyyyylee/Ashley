@@ -47,6 +47,17 @@ struct TaskMeta: View {
                 label("calendar", due.label(today: model.today),
                       color: overdue ? .hqRed : isToday ? .hqGreen : .secondary)
             }
+            if let left = task.daysToDeadline(today: model.today) {
+                label("flag.checkered", Self.deadlineText(left, task.deadline!, today: model.today),
+                      color: left < 0 ? .hqRed : left <= 2 ? .hqAmber : .secondary)
+                    .help("Deadline")
+            }
+            if !task.reminders.isEmpty {
+                Image(systemName: "bell")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+                    .help(task.reminders.map { $0.label(today: model.today) }.joined(separator: ", "))
+            }
             if task.recurrence != nil || task.recurrenceText != nil {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 10))
@@ -85,8 +96,21 @@ struct TaskMeta: View {
         .foregroundStyle(color)
     }
 
+    /// "Due in 3 days", "Due today", "2 days late", or the date when it's far off.
+    static func deadlineText(_ left: Int, _ deadline: Day, today: Day) -> String {
+        switch left {
+        case ..<(-1): return "\(-left) days late"
+        case -1: return "1 day late"
+        case 0: return "Due today"
+        case 1: return "Due tomorrow"
+        case 2...6: return "Due in \(left) days"
+        default: return "Due " + Due.dayLabel(deadline, today: today)
+        }
+    }
+
     var isEmpty: Bool {
-        task.due == nil && task.recurrence == nil && task.labels.isEmpty && !showPlacement
+        task.due == nil && task.recurrence == nil && task.labels.isEmpty && task.deadline == nil
+            && task.reminders.isEmpty && !showPlacement
     }
 }
 

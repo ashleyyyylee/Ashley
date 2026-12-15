@@ -207,7 +207,7 @@ public struct RecurrenceRule: Hashable, Sendable, Codable {
 }
 
 extension Day {
-    func withDay(_ value: Int) -> Day {
+    public func withDay(_ value: Int) -> Day {
         Day(year: year, month: month, day: min(value, Day.daysIn(month: month, year: year)))
     }
 }
