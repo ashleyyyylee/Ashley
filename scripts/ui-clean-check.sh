@@ -22,12 +22,12 @@ on run argv
     tell (first process whose unix id is appPid)
       set frontmost to true
       if (count of sheets of window 1) > 0 then
-        set container to sheet 1 of window 1
+        set searchArea to sheet 1 of window 1
       else
-        set container to window 1
+        set searchArea to window 1
       end if
       set found to missing value
-      repeat with candidate in (entire contents of container)
+      repeat with candidate in (entire contents of searchArea)
         try
           if (role of candidate is "AXButton") and (name of candidate is wanted) then set found to contents of candidate
         end try
