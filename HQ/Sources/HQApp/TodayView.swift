@@ -2,9 +2,9 @@ import SwiftUI
 import HQCore
 
 struct TodayView: View {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage("userName") private var name = "Ashley"
-    @AppStorage("todayGrouping") private var grouping = "list"
+    @EnvironmentObject var model: AppModel
+    @AppStorage("userName") var name = "Ashley"
+    @AppStorage("todayGrouping") var grouping = "list"
 
     var body: some View {
         let data = model.data
@@ -115,7 +115,7 @@ struct TodayView: View {
 
 /// Up to three pinned tasks for today, in a soft lavender card.
 struct TopThreeCard: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         let pinned = model.data.pinned(today: model.today)
@@ -164,7 +164,7 @@ struct TopThreeCard: View {
 
 /// Big serif numbers, like Wispr's stats card.
 struct StatsCard: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         let data = model.data
@@ -213,7 +213,7 @@ struct StatsCard: View {
 
 /// How busy the next few days are.
 struct ComingUpCard: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         let data = model.data
@@ -246,7 +246,7 @@ struct ComingUpCard: View {
 
 /// Shown until the first task exists.
 struct WelcomeCard: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         Card(padding: 24) {

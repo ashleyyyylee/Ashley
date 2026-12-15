@@ -2,7 +2,7 @@ import SwiftUI
 import HQCore
 
 struct RootView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         HStack(spacing: 0) {
@@ -51,9 +51,9 @@ struct RootView: View {
 
 /// The strip above the panel: save problems on the left, quick actions on the right.
 struct TopBar: View {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
-    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject var model: AppModel
+    @AppStorage("appearance") var appearance = Appearance.system.rawValue
+    @Environment(\.colorScheme) var scheme
 
     var body: some View {
         HStack(spacing: 6) {
@@ -86,12 +86,12 @@ struct TopBar: View {
 // MARK: - Sidebar
 
 struct SidebarView: View {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage("expandedWorlds") private var expandedRaw = ""
-    @State private var newProjectWorld: World?
-    @State private var newProjectName = ""
-    @State private var renaming: Project?
-    @State private var renameText = ""
+    @EnvironmentObject var model: AppModel
+    @AppStorage("expandedWorlds") var expandedRaw = ""
+    @State var newProjectWorld: World?
+    @State var newProjectName = ""
+    @State var renaming: Project?
+    @State var renameText = ""
 
     private var expanded: Set<String> { Set(expandedRaw.split(separator: ",").map(String.init)) }
 
@@ -286,7 +286,7 @@ struct SidebarRow: View {
     var trailing: String?
     let selected: Bool
     let action: () -> Void
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -305,7 +305,7 @@ struct WorldRow: View {
     let selected: Bool
     let onSelect: () -> Void
     let onToggle: () -> Void
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -353,7 +353,7 @@ struct ProjectRow: View {
     let count: Int
     let selected: Bool
     let action: () -> Void
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         Button(action: action) {

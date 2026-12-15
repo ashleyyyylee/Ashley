@@ -6,7 +6,7 @@ struct CheckCircle: View {
     let priority: Int
     var checked: Bool
     let action: () -> Void
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         Button(action: action) {
@@ -32,7 +32,7 @@ struct CheckCircle: View {
 
 /// Date, repeat, subtasks, labels and where the task lives, in one quiet line.
 struct TaskMeta: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let task: TaskItem
     var showPlacement = true
     var showDate = true
@@ -92,13 +92,13 @@ struct TaskMeta: View {
 
 /// One task in a list.
 struct TaskRow: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let task: TaskItem
     var showPlacement = true
     var showDate = true
 
-    @State private var hovering = false
-    @State private var checking = false
+    @State var hovering = false
+    @State var checking = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -146,10 +146,10 @@ struct TaskRow: View {
 
 /// Reschedule, pin and more: shown when the pointer is over a task.
 struct TaskActions: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let task: TaskItem
-    @State private var pickingDate = false
-    @State private var pickedDate = Date()
+    @State var pickingDate = false
+    @State var pickedDate = Date()
 
     var body: some View {
         HStack(spacing: 2) {
@@ -214,7 +214,7 @@ struct DatePopover: View {
 }
 
 struct RescheduleItems: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let task: TaskItem
     var pickDate: (() -> Void)?
 
@@ -233,7 +233,7 @@ struct RescheduleItems: View {
 
 /// Everything you can do to a task, used for right-click and the "…" menu.
 struct TaskMenuItems: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let task: TaskItem
     var includeReschedule = true
 
@@ -259,7 +259,7 @@ struct TaskMenuItems: View {
 
 /// Inbox, then each world with its projects and sections.
 struct PlacementMenuItems: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let onPick: (Placement) -> Void
 
     var body: some View {

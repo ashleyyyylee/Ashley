@@ -58,14 +58,14 @@ final class QuickAddController {
 }
 
 struct QuickAddView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let placement: Placement?
     let defaultDay: Day?
     let initialText: String
     let onClose: () -> Void
 
-    @State private var text = ""
-    @FocusState private var focused: Bool
+    @State var text = ""
+    @FocusState var focused: Bool
 
     init(placement: Placement?, defaultDay: Day?, initialText: String, onClose: @escaping () -> Void) {
         self.placement = placement

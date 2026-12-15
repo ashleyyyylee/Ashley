@@ -4,8 +4,8 @@ import HQCore
 
 /// One-time move from Todoist: paste the token, check where each project goes, import.
 struct ImportView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) var dismiss
 
     enum Stage {
         case token
@@ -14,10 +14,10 @@ struct ImportView: View {
         case done(TodoistImportSummary)
     }
 
-    @State private var stage: Stage = .token
-    @State private var token = Keychain.get("todoist") ?? ""
-    @State private var error: String?
-    @State private var targets: [String: ImportTarget] = [:]
+    @State var stage: Stage = .token
+    @State var token = Keychain.get("todoist") ?? ""
+    @State var error: String?
+    @State var targets: [String: ImportTarget] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

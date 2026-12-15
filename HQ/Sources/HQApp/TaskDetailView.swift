@@ -3,18 +3,18 @@ import HQCore
 
 /// Everything about one task. Changes apply when you press Save.
 struct TaskDetailView: View {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) var dismiss
 
-    @State private var draft: TaskItem
-    @State private var hasDate: Bool
-    @State private var hasTime: Bool
-    @State private var day: Date
-    @State private var time: Date
-    @State private var repeatText: String
-    @State private var labelsText: String
-    @State private var newSubtask = ""
-    @State private var newComment = ""
+    @State var draft: TaskItem
+    @State var hasDate: Bool
+    @State var hasTime: Bool
+    @State var day: Date
+    @State var time: Date
+    @State var repeatText: String
+    @State var labelsText: String
+    @State var newSubtask = ""
+    @State var newComment = ""
 
     init(task: TaskItem) {
         _draft = State(initialValue: task)

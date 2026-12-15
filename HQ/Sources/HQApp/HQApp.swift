@@ -26,7 +26,7 @@ enum Appearance: String, CaseIterable, Identifiable {
 struct HQApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel.shared
-    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("appearance") var appearance = Appearance.system.rawValue
 
     private var scheme: ColorScheme? { Appearance(rawValue: appearance)?.colorScheme }
 
@@ -108,12 +108,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 }
 
 struct SettingsView: View {
-    @EnvironmentObject private var model: AppModel
-    @AppStorage("userName") private var name = "Ashley"
-    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
-    @AppStorage("quickAddShortcut") private var shortcut = ShortcutPreset.optionSpace.rawValue
-    @AppStorage("morningSummary") private var morningSummary = true
-    @AppStorage("morningSummaryHour") private var summaryHour = 8
+    @EnvironmentObject var model: AppModel
+    @AppStorage("userName") var name = "Ashley"
+    @AppStorage("appearance") var appearance = Appearance.system.rawValue
+    @AppStorage("quickAddShortcut") var shortcut = ShortcutPreset.optionSpace.rawValue
+    @AppStorage("morningSummary") var morningSummary = true
+    @AppStorage("morningSummaryHour") var summaryHour = 8
 
     var body: some View {
         Form {

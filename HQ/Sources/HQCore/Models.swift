@@ -43,7 +43,7 @@ public struct Project: Identifiable, Hashable, Sendable, Codable {
 }
 
 /// A section inside a project; on the board each section is a column.
-public struct Section: Identifiable, Hashable, Sendable, Codable {
+public struct ProjectSection: Identifiable, Hashable, Sendable, Codable {
     public var id: UUID
     public var projectID: UUID
     public var name: String
@@ -153,11 +153,11 @@ public struct HQData: Sendable, Codable, Equatable {
     public var version: Int
     public var worlds: [World]
     public var projects: [Project]
-    public var sections: [Section]
+    public var sections: [ProjectSection]
     public var tasks: [TaskItem]
     public var completions: [CompletionRecord]
 
-    public init(version: Int = 1, worlds: [World] = [], projects: [Project] = [], sections: [Section] = [],
+    public init(version: Int = 1, worlds: [World] = [], projects: [Project] = [], sections: [ProjectSection] = [],
                 tasks: [TaskItem] = [], completions: [CompletionRecord] = []) {
         self.version = version
         self.worlds = worlds

@@ -29,7 +29,7 @@ extension HQData {
 
     public func world(_ id: UUID?) -> World? { id.flatMap { id in worlds.first { $0.id == id } } }
     public func project(_ id: UUID?) -> Project? { id.flatMap { id in projects.first { $0.id == id } } }
-    public func section(_ id: UUID?) -> Section? { id.flatMap { id in sections.first { $0.id == id } } }
+    public func section(_ id: UUID?) -> ProjectSection? { id.flatMap { id in sections.first { $0.id == id } } }
     public func task(_ id: UUID?) -> TaskItem? { id.flatMap { id in tasks.first { $0.id == id } } }
 
     public var orderedWorlds: [World] { worlds.sorted { $0.order < $1.order } }
@@ -38,7 +38,7 @@ extension HQData {
         projects.filter { $0.worldID == worldID }.sorted { ($0.order, $0.name) < ($1.order, $1.name) }
     }
 
-    public func sections(in projectID: UUID) -> [Section] {
+    public func sections(in projectID: UUID) -> [ProjectSection] {
         sections.filter { $0.projectID == projectID }.sorted { $0.order < $1.order }
     }
 
@@ -331,9 +331,9 @@ extension HQData {
     }
 
     @discardableResult
-    public mutating func addSection(name: String, projectID: UUID) -> Section {
+    public mutating func addSection(name: String, projectID: UUID) -> ProjectSection {
         let order = (sections(in: projectID).map(\.order).max() ?? -1) + 1
-        let section = Section(projectID: projectID, name: name, order: order)
+        let section = ProjectSection(projectID: projectID, name: name, order: order)
         sections.append(section)
         return section
     }

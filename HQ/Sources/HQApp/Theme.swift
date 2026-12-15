@@ -235,7 +235,7 @@ struct WorldDot: View {
 struct AddRow: View {
     var title = "Add task"
     let action: () -> Void
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         Button(action: action) {

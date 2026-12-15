@@ -469,7 +469,7 @@ public enum TodoistImporter {
                 sectionIDs[section.id] = existing.id
                 continue
             }
-            let new = Section(projectID: projectID, name: section.name, order: section.order, todoistID: section.id)
+            let new = ProjectSection(projectID: projectID, name: section.name, order: section.order, todoistID: section.id)
             data.sections.append(new)
             sectionIDs[section.id] = new.id
             summary.sectionsAdded += 1

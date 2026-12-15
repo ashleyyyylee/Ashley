@@ -37,7 +37,7 @@ extension HQData {
             data.tasks.append(task)
             return task.id
         }
-        func at(_ project: Project, _ section: Section? = nil) -> Placement {
+        func at(_ project: Project, _ section: ProjectSection? = nil) -> Placement {
             Placement(worldID: project.worldID, projectID: project.id, sectionID: section?.id)
         }
 

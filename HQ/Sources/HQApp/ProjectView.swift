@@ -2,11 +2,11 @@ import SwiftUI
 import HQCore
 
 struct ProjectView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let projectID: UUID
 
     enum Prompt: Identifiable {
-        case newSection, renameProject, renameSection(Section)
+        case newSection, renameProject, renameSection(ProjectSection)
         var id: String {
             switch self {
             case .newSection: return "new"
@@ -16,9 +16,9 @@ struct ProjectView: View {
         }
     }
 
-    @State private var prompt: Prompt?
-    @State private var promptText = ""
-    @State private var confirmingDelete = false
+    @State var prompt: Prompt?
+    @State var promptText = ""
+    @State var confirmingDelete = false
 
     var body: some View {
         let data = model.data
@@ -127,9 +127,9 @@ struct ProjectView: View {
 // MARK: - List
 
 struct ProjectList: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let project: Project
-    let onRenameSection: (Section) -> Void
+    let onRenameSection: (ProjectSection) -> Void
 
     var body: some View {
         let data = model.data
@@ -170,8 +170,8 @@ struct ProjectList: View {
 }
 
 struct SectionMenu: View {
-    @EnvironmentObject private var model: AppModel
-    let section: Section
+    @EnvironmentObject var model: AppModel
+    let section: ProjectSection
     let onRename: () -> Void
 
     var body: some View {
@@ -192,9 +192,9 @@ struct SectionMenu: View {
 // MARK: - Board
 
 struct BoardView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let project: Project
-    let onRenameSection: (Section) -> Void
+    let onRenameSection: (ProjectSection) -> Void
     let onAddSection: () -> Void
 
     var body: some View {
@@ -234,13 +234,13 @@ struct BoardView: View {
 }
 
 struct BoardColumn: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let project: Project
-    let section: Section?
+    let section: ProjectSection?
     let title: String
     let tasks: [TaskItem]
     let onRename: (() -> Void)?
-    @State private var targeted = false
+    @State var targeted = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -295,9 +295,9 @@ struct BoardColumn: View {
 }
 
 struct BoardCard: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let task: TaskItem
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {

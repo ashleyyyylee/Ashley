@@ -4,7 +4,7 @@ import HQCore
 // MARK: - Upcoming
 
 struct UpcomingView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         Page {
@@ -19,9 +19,9 @@ struct UpcomingView: View {
 }
 
 struct DayBlock: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let day: Day
-    @State private var targeted = false
+    @State var targeted = false
 
     var body: some View {
         let tasks = model.data.due(on: day)
@@ -60,7 +60,7 @@ struct DayBlock: View {
 // MARK: - Inbox
 
 struct InboxView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         Page {
@@ -73,7 +73,7 @@ struct InboxView: View {
 // MARK: - Completed
 
 struct CompletedView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         let data = model.data
@@ -100,9 +100,9 @@ struct CompletedView: View {
 }
 
 struct CompletedRow: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let record: CompletionRecord
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         let data = model.data
@@ -136,10 +136,10 @@ struct CompletedRow: View {
 // MARK: - World
 
 struct WorldView: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let worldID: UUID
-    @State private var naming = false
-    @State private var newName = ""
+    @State var naming = false
+    @State var newName = ""
 
     var body: some View {
         let data = model.data
@@ -202,10 +202,10 @@ struct WorldView: View {
 }
 
 struct ProjectTile: View {
-    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject var model: AppModel
     let project: Project
     let tint: Color
-    @State private var hovering = false
+    @State var hovering = false
 
     var body: some View {
         let data = model.data
