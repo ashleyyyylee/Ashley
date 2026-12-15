@@ -21,7 +21,7 @@ Caches, logs and developer junk are ticked for you after a scan. Your own files 
 2. Unzip it, open `Swift.dmg`, and drag Swift into Applications.
 3. The app is not notarized by Apple, so the first launch is blocked. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
 
-Requires macOS 13 or later (Apple silicon or Intel). On macOS 26 and later the panels and buttons are real Liquid Glass; older versions get a frosted-glass look.
+Requires macOS 13 or later (Apple silicon or Intel). On macOS 26 and later the buttons are real Liquid Glass; older versions draw frosted-glass buttons instead.
 
 macOS will ask before Swift can read Downloads, Documents and Desktop. To include the Trash, turn on Swift under **Privacy & Security → Full Disk Access**.
 

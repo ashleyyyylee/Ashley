@@ -41,30 +41,14 @@ struct BlueBackdrop: View {
 // MARK: - Glass
 
 extension View {
-    /// Puts the view on a pane of glass: Liquid Glass on macOS 26 and later, a frosted pane before that.
+    /// Puts the view on a pane of frosted blue glass.
     func glassPanel(cornerRadius: CGFloat = 20) -> some View {
-        modifier(GlassPanel(cornerRadius: cornerRadius))
+        modifier(FrostedPanel(cornerRadius: cornerRadius))
     }
 
     /// Glass button: Liquid Glass on macOS 26 and later, a frosted capsule before that.
     func glassButton(prominent: Bool = false) -> some View {
         modifier(GlassButton(prominent: prominent))
-    }
-}
-
-private struct GlassPanel: ViewModifier {
-    let cornerRadius: CGFloat
-
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
-        } else {
-            content.modifier(FrostedPanel(cornerRadius: cornerRadius))
-        }
-        #else
-        content.modifier(FrostedPanel(cornerRadius: cornerRadius))
-        #endif
     }
 }
 
@@ -88,11 +72,7 @@ private struct GlassButton: ViewModifier {
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
-            if prominent {
-                content.buttonStyle(.glassProminent)
-            } else {
-                content.buttonStyle(.glass)
-            }
+            content.buttonStyle(LiquidGlassButtonStyle(prominent: prominent))
         } else {
             content.buttonStyle(FrostedButtonStyle(prominent: prominent))
         }
@@ -101,6 +81,37 @@ private struct GlassButton: ViewModifier {
         #endif
     }
 }
+
+#if compiler(>=6.2)
+/// Real Liquid Glass: blue-tinted for the main action, clear for secondary ones.
+@available(macOS 26.0, *)
+private struct LiquidGlassButtonStyle: ButtonStyle {
+    let prominent: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        LiquidGlassButton(configuration: configuration, prominent: prominent)
+    }
+
+    private struct LiquidGlassButton: View {
+        let configuration: Configuration
+        let prominent: Bool
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+                .glassEffect(
+                    prominent ? .regular.tint(Theme.accent).interactive() : .clear.interactive(),
+                    in: .capsule)
+                .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
+                .contentShape(Capsule())
+        }
+    }
+}
+#endif
 
 private enum GlassEdge {
     /// Bright along the top edge, fading out below, like light catching a pane.

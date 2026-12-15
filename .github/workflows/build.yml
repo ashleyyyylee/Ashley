@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Builds with the newest SDK so the app gets Liquid Glass on macOS 26 and later.
+  # Builds with the newest SDK so the app gets Liquid Glass buttons on macOS 26 and later.
   build:
     runs-on: macos-26
     timeout-minutes: 25
@@ -54,7 +54,7 @@ jobs:
           path: dist/screenshots
           if-no-files-found: ignore
 
-  # Runs the same downloadable app on an older macOS, where it uses the frosted fallback look.
+  # Runs the same downloadable app on an older macOS, where it draws its own frosted buttons.
   older-macos:
     needs: build
     runs-on: macos-15
