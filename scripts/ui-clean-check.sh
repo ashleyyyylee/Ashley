@@ -28,9 +28,11 @@ on run argv
       end if
       set found to missing value
       set seen to ""
-      repeat with candidate in (entire contents of searchArea)
+      set everything to entire contents of searchArea
+      repeat with i from 1 to count of everything
+        set candidate to item i of everything
         try
-          if role of candidate is "AXButton" then
+          if class of candidate is button then
             -- SwiftUI may expose a button's label as its name, title or description.
             set labels to {}
             try
@@ -42,13 +44,17 @@ on run argv
             try
               set end of labels to (description of candidate) as text
             end try
-            if labels contains wanted then set found to contents of candidate
+            if labels contains wanted then set found to candidate
             set AppleScript's text item delimiters to "|"
             set seen to seen & "[" & (labels as text) & "] "
           end if
+        on error problem
+          set seen to seen & "(" & problem & ") "
         end try
       end repeat
-      if found is missing value then error "No button named " & wanted & ". Buttons seen: " & seen
+      if found is missing value then
+        error "No button named " & wanted & ". Windows: " & (count of windows) & ", elements: " & (count of everything) & ", buttons seen: " & seen
+      end if
       click found
     end tell
   end tell
