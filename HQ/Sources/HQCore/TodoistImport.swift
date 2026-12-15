@@ -348,6 +348,7 @@ public struct TodoistImportSummary: Sendable, Equatable {
     public var tasksAlreadyThere = 0
     public var completedAdded = 0
     public var warnings: [String] = []
+    public init() {}
 }
 
 public enum TodoistImporter {
