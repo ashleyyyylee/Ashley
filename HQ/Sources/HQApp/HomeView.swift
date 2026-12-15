@@ -410,8 +410,8 @@ struct MonthGrid: View {
                     Text(letter).font(.system(size: 10, weight: .semibold)).foregroundStyle(Color.hqTertiary)
                         .frame(height: 16)
                 }
-                ForEach(0..<42, id: \.self) { offset in
-                    let day = start.adding(days: offset)
+                // Keyed by Day, not by number, so they never clash with the letter row's ids.
+                ForEach((0..<42).map { start.adding(days: $0) }, id: \.self) { day in
                     DayCell(day: day, inMonth: day.month == month.month, isToday: day == model.today,
                             isSelected: day == selected, dots: dots(for: day))
                         .onTapGesture { onSelect(day) }
