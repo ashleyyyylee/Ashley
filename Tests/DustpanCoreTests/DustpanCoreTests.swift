@@ -1,0 +1,302 @@
+import Foundation
+import XCTest
+@testable import DustpanCore
+
+final class DustpanCoreTests: XCTestCase {
+    private var home: URL!
+    private let fm = FileManager.default
+
+    override func setUpWithError() throws {
+        home = fm.temporaryDirectory
+            .appendingPathComponent("dustpan-tests-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: home, withIntermediateDirectories: true)
+        // Resolve /var -> /private/var so paths compare equal on macOS.
+        home = home.resolvingSymlinksInPath()
+    }
+
+    override func tearDownWithError() throws {
+        try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home.appendingPathComponent(".Trash").path)
+        try? fm.removeItem(at: home)
+    }
+
+    // MARK: Fixtures
+
+    @discardableResult
+    private func write(_ relativePath: String, bytes: Int) throws -> URL {
+        let url = home.appendingPathComponent(relativePath)
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 0x41, count: bytes).write(to: url)
+        return url
+    }
+
+    private func item(_ relativePath: String, _ category: CategoryID, size: Int64 = 0) -> ScanItem {
+        let url = home.appendingPathComponent(relativePath)
+        return ScanItem(
+            url: url, category: category, name: url.lastPathComponent, detail: "",
+            size: size, modified: nil, isDirectory: false)
+    }
+
+    private func scanner(daysFromNow: Double = 0, configure: (inout ScanOptions) -> Void = { _ in }) -> DiskScanner {
+        var options = ScanOptions()
+        configure(&options)
+        return DiskScanner(home: home, options: options, now: Date().addingTimeInterval(daysFromNow * 86_400))
+    }
+
+    // MARK: DiskScanner
+
+    func testCachesAreListedPerAppWithRecursiveSize() throws {
+        try write("Library/Caches/com.example.big/a/b/one.bin", bytes: 30_000)
+        try write("Library/Caches/com.example.big/two.bin", bytes: 20_000)
+        try write("Library/Caches/com.example.small/x.bin", bytes: 5_000)
+
+        let result = scanner().scan(.caches)
+
+        XCTAssertEqual(result.status, .ok)
+        XCTAssertEqual(result.items.map(\.name), ["com.example.big", "com.example.small"])
+        XCTAssertGreaterThanOrEqual(result.items[0].size, 50_000)
+        XCTAssertGreaterThanOrEqual(result.items[1].size, 5_000)
+        XCTAssertTrue(result.items[0].isDirectory)
+        XCTAssertEqual(result.totalSize, result.items[0].size + result.items[1].size)
+    }
+
+    func testCachesSkipSystemOwnAndEmptyEntries() throws {
+        try write("Library/Caches/com.apple.Safari/data.bin", bytes: 9_000)
+        try write("Library/Caches/app.dustpan.mac/data.bin", bytes: 9_000)
+        try write("Library/Caches/com.example.app/data.bin", bytes: 9_000)
+        try fm.createDirectory(
+            at: home.appendingPathComponent("Library/Caches/com.example.empty"),
+            withIntermediateDirectories: true)
+
+        let result = scanner { $0.ownBundleID = "app.dustpan.mac" }.scan(.caches)
+
+        XCTAssertEqual(result.items.map(\.name), ["com.example.app"])
+    }
+
+    func testSymbolicLinksAreNotFollowed() throws {
+        let outside = try write("Outside/precious.bin", bytes: 80_000)
+        try write("Library/Caches/com.example.app/real.bin", bytes: 4_000)
+        try fm.createSymbolicLink(
+            at: home.appendingPathComponent("Library/Caches/com.example.app/link"),
+            withDestinationURL: outside.deletingLastPathComponent())
+
+        let result = scanner().scan(.caches)
+
+        XCTAssertEqual(result.items.count, 1)
+        XCTAssertLessThan(result.items[0].size, 80_000, "the link target must not be counted")
+
+        let report = Cleaner(allowedRoots: scanner().removableRoots).clean(result.items)
+        XCTAssertTrue(report.failures.isEmpty)
+        XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent("Library/Caches/com.example.app").path))
+        XCTAssertTrue(fm.fileExists(atPath: outside.path), "the link target must survive cleaning")
+    }
+
+    func testMissingFoldersReportNotPresent() {
+        for category in CategoryID.allCases {
+            let result = scanner().scan(category)
+            XCTAssertEqual(result.status, .notPresent, "\(category)")
+            XCTAssertTrue(result.items.isEmpty)
+        }
+    }
+
+    func testUnreadableFolderReportsPermissionDenied() throws {
+        try XCTSkipIf(getuid() == 0, "root can read anything")
+        try write(".Trash/old.bin", bytes: 1_000)
+        try fm.setAttributes([.posixPermissions: 0o000], ofItemAtPath: home.appendingPathComponent(".Trash").path)
+
+        let result = scanner().scan(.trash)
+
+        XCTAssertEqual(result.status, .permissionDenied)
+        XCTAssertTrue(result.items.isEmpty)
+    }
+
+    func testTrashListsEverythingIncludingEmptyFiles() throws {
+        try write(".Trash/movie.mov", bytes: 12_000)
+        try write(".Trash/empty.txt", bytes: 0)
+        try write(".Trash/.DS_Store", bytes: 100)
+
+        let result = scanner().scan(.trash)
+
+        XCTAssertEqual(Set(result.items.map(\.name)), ["movie.mov", "empty.txt"])
+    }
+
+    func testOldDownloadsOnlyAppearAfterTheAgeLimit() throws {
+        try write("Downloads/installer.dmg", bytes: 7_000)
+        try write("Downloads/folder/inner.zip", bytes: 3_000)
+        try write("Downloads/.hidden", bytes: 3_000)
+
+        XCTAssertTrue(scanner().scan(.oldDownloads).items.isEmpty)
+        XCTAssertTrue(scanner(daysFromNow: 89).scan(.oldDownloads).items.isEmpty)
+
+        let aged = scanner(daysFromNow: 91).scan(.oldDownloads)
+        XCTAssertEqual(aged.items.map(\.name), ["installer.dmg", "folder"])
+        XCTAssertEqual(aged.status, .ok)
+
+        let stricter = scanner(daysFromNow: 91) { $0.oldDownloadAgeDays = 180 }.scan(.oldDownloads)
+        XCTAssertTrue(stricter.items.isEmpty)
+    }
+
+    func testLargeFilesFindsBigFilesAnywhereInPersonalFolders() throws {
+        try write("Movies/Exports/2024/final.mov", bytes: 400_000)
+        try write("Documents/deck.key", bytes: 250_000)
+        try write("Documents/notes.txt", bytes: 10)
+        try write("Desktop/.hidden-big", bytes: 400_000)
+        try write("Library/Caches/com.example.app/big.bin", bytes: 400_000)
+        try write("Pictures/Photos Library.photoslibrary/originals/huge.heic", bytes: 400_000)
+
+        let result = scanner { $0.largeFileThreshold = 100_000 }.scan(.largeFiles)
+
+        #if canImport(Darwin)
+        XCTAssertEqual(result.items.map(\.name), ["final.mov", "deck.key"])
+        #else
+        // Packages are a macOS concept; elsewhere the library's contents are ordinary files.
+        XCTAssertEqual(Set(result.items.map(\.name)), ["final.mov", "deck.key", "huge.heic"])
+        #endif
+        XCTAssertEqual(result.items.first?.detail, "Movies/Exports/2024")
+        XCTAssertEqual(result.items.first?.category.info.removal, .moveToTrash)
+    }
+
+    func testLargeFilesKeepsOnlyTheBiggest() throws {
+        try write("Documents/a.bin", bytes: 300_000)
+        try write("Documents/b.bin", bytes: 500_000)
+        try write("Documents/c.bin", bytes: 400_000)
+
+        let result = scanner {
+            $0.largeFileThreshold = 100_000
+            $0.largeFileLimit = 2
+        }.scan(.largeFiles)
+
+        XCTAssertEqual(result.items.map(\.name), ["b.bin", "c.bin"])
+    }
+
+    func testScanAllCoversEveryCategoryInOrder() throws {
+        try write("Library/Logs/app.log", bytes: 2_000)
+        var started: [CategoryID] = []
+
+        let results = scanner().scanAll(onStart: { started.append($0) })
+
+        XCTAssertEqual(started, CategoryID.allCases)
+        XCTAssertEqual(results.map(\.category), CategoryID.allCases)
+        XCTAssertEqual(results.first { $0.category == .logs }?.items.map(\.name), ["app.log"])
+    }
+
+    func testScanStopsWhenCancelled() throws {
+        try write("Library/Logs/app.log", bytes: 2_000)
+        XCTAssertTrue(scanner().scanAll(isCancelled: { true }).isEmpty)
+    }
+
+    // MARK: Cleaner
+
+    func testCleanerDeletesJunkAndTrashesPersonalFiles() throws {
+        try write("Library/Caches/com.example.app/data.bin", bytes: 6_000)
+        try write("Library/Logs/app.log", bytes: 2_000)
+        let download = try write("Downloads/old.zip", bytes: 9_000)
+
+        let scan = scanner(daysFromNow: 200)
+        let items = [CategoryID.caches, .logs, .oldDownloads].flatMap { scan.scan($0).items }
+        XCTAssertEqual(items.count, 3)
+
+        let trashed = Box<[URL]>([])
+        let cleaner = Cleaner(allowedRoots: scan.removableRoots) { url in
+            trashed.value.append(url)
+            try FileManager.default.removeItem(at: url)
+        }
+        var ticks: [Int] = []
+        let report = cleaner.clean(items, progress: { done, _ in ticks.append(done) })
+
+        XCTAssertTrue(report.failures.isEmpty)
+        XCTAssertEqual(report.removed.count, 3)
+        XCTAssertEqual(trashed.value.map(\.path), [download.path])
+        XCTAssertGreaterThanOrEqual(report.deletedBytes, 8_000)
+        XCTAssertGreaterThanOrEqual(report.trashedBytes, 9_000)
+        XCTAssertEqual(ticks.last, 3)
+        XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent("Library/Caches/com.example.app").path))
+        XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent("Library/Logs/app.log").path))
+        XCTAssertTrue(fm.fileExists(atPath: home.appendingPathComponent("Library/Caches").path))
+    }
+
+    func testCleanerRefusesAnythingOutsideItsFolders() throws {
+        let keep = try write("Documents/thesis.pages", bytes: 1_000)
+        try write("Library/Caches/com.example.app/data.bin", bytes: 1_000)
+        let cleaner = Cleaner(allowedRoots: [home.appendingPathComponent("Library/Caches")])
+
+        XCTAssertFalse(cleaner.isRemovable(keep))
+        XCTAssertFalse(cleaner.isRemovable(home))
+        XCTAssertFalse(cleaner.isRemovable(home.appendingPathComponent("Library/Caches")), "never the folder itself")
+        XCTAssertFalse(cleaner.isRemovable(home.appendingPathComponent("Library/Caches/../../Documents/thesis.pages")))
+        XCTAssertFalse(cleaner.isRemovable(home.appendingPathComponent("Library/CachesOther/x")))
+        XCTAssertTrue(cleaner.isRemovable(home.appendingPathComponent("Library/Caches/com.example.app")))
+
+        let report = cleaner.clean([
+            item("Documents/thesis.pages", .caches, size: 1_000),
+            item("Library/Caches/../../Documents/thesis.pages", .caches, size: 1_000),
+        ])
+
+        // Both spellings name the same file, so it is refused once.
+        XCTAssertEqual(report.failures.count, 1)
+        XCTAssertTrue(report.removed.isEmpty)
+        XCTAssertEqual(report.deletedBytes, 0)
+        XCTAssertTrue(fm.fileExists(atPath: keep.path))
+    }
+
+    func testRootFolderIsNeverAnAllowedRoot() {
+        let cleaner = Cleaner(allowedRoots: [URL(fileURLWithPath: "/")])
+        XCTAssertFalse(cleaner.isRemovable(URL(fileURLWithPath: "/etc/hosts")))
+    }
+
+    func testCleanerReportsFailuresAndKeepsGoing() throws {
+        try write("Downloads/a.zip", bytes: 1_000)
+        try write("Downloads/b.zip", bytes: 1_000)
+        struct Nope: Error {}
+        let cleaner = Cleaner(allowedRoots: scanner().removableRoots) { url in
+            if url.lastPathComponent == "a.zip" { throw Nope() }
+            try FileManager.default.removeItem(at: url)
+        }
+
+        let report = cleaner.clean([
+            item("Downloads/a.zip", .oldDownloads, size: 1_000),
+            item("Downloads/b.zip", .oldDownloads, size: 1_000),
+            item("Downloads/already-gone.zip", .oldDownloads, size: 1_000),
+        ])
+
+        XCTAssertEqual(report.failures.map(\.item.name), ["a.zip"])
+        XCTAssertEqual(report.removed.map(\.name), ["b.zip", "already-gone.zip"])
+        XCTAssertEqual(report.trashedBytes, 1_000)
+        XCTAssertTrue(fm.fileExists(atPath: home.appendingPathComponent("Downloads/a.zip").path))
+    }
+
+    func testPlanRemovesDuplicatesAndNestedSelections() {
+        let folder = item("Downloads/project", .oldDownloads, size: 900)
+        let inside = item("Downloads/project/render.mov", .largeFiles, size: 800)
+        let sameAgain = item("Downloads/project", .largeFiles, size: 900)
+        let sibling = item("Downloads/project-notes.txt", .oldDownloads, size: 50)
+
+        let plan = Cleaner.plan([inside, folder, sameAgain, sibling])
+
+        XCTAssertEqual(plan.map(\.name), ["project", "project-notes.txt"])
+        XCTAssertEqual(Cleaner.plannedBytes([inside, folder, sameAgain, sibling]), 950)
+    }
+
+    func testCancelledCleanRemovesNothing() throws {
+        let file = try write("Library/Logs/app.log", bytes: 2_000)
+        let cleaner = Cleaner(allowedRoots: scanner().removableRoots)
+
+        let report = cleaner.clean([item("Library/Logs/app.log", .logs, size: 2_000)], isCancelled: { true })
+
+        XCTAssertTrue(report.removed.isEmpty)
+        XCTAssertTrue(fm.fileExists(atPath: file.path))
+    }
+
+    // MARK: Formatting
+
+    func testByteFormatting() {
+        XCTAssertEqual(ByteFormat.string(1_500_000_000), "1.5 GB")
+        XCTAssertEqual(ByteFormat.string(250_000_000), "250 MB")
+        XCTAssertFalse(ByteFormat.string(-5).contains("-"))
+    }
+}
+
+/// Lets a `@Sendable` closure record what it was called with.
+private final class Box<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
+}
