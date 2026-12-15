@@ -29,5 +29,8 @@ shoot() {  # shoot <name> [app arguments...]
 shoot welcome
 shoot results -CleanerAutoScan YES
 shoot large-files -CleanerAutoScan YES -CleanerFocus largeFiles
+shoot media -CleanerAutoScan YES -CleanerFocus media
+shoot media-chase -CleanerAutoScan YES -CleanerFocus media -CleanerFilter project -CleanerShowMove YES
+shoot preview -CleanerAutoScan YES -CleanerFocus media -CleanerFilter photos -CleanerPreviewFirst YES
 
 echo "Swift launched and stayed running."

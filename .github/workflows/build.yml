@@ -34,6 +34,9 @@ jobs:
       - name: Clean flow check
         run: ./scripts/ui-clean-check.sh
 
+      - name: Move flow check
+        run: ./scripts/ui-move-check.sh
+
       # Put [screenshots] in a commit message to print the screenshots into this log.
       - name: Print screenshots
         if: always() && contains(github.event.head_commit.message, '[screenshots]')
@@ -81,6 +84,9 @@ jobs:
 
       - name: Clean flow check
         run: ./scripts/ui-clean-check.sh
+
+      - name: Move flow check
+        run: ./scripts/ui-move-check.sh
 
       - name: Print screenshots
         if: always() && contains(github.event.head_commit.message, '[screenshots]')

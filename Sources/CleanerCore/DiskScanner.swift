@@ -7,6 +7,12 @@ public struct ScanOptions: Sendable {
     public var oldDownloadAgeDays: Int = 90
     /// Most Large Files results to keep (biggest first).
     public var largeFileLimit: Int = 300
+    /// Photos and videos smaller than this are ignored (icons, thumbnails), unless they belong to a project.
+    public var mediaMinimumSize: Int64 = 1_000_000
+    /// Most photos, and most videos, to keep (biggest first). Project files are always kept.
+    public var mediaLimitPerKind: Int = 500
+    /// Words that mark a file as part of a project when they appear in its name or folder.
+    public var projectKeywords: [String] = ["Chase"]
     /// Cache folder to leave alone because it belongs to the running app.
     public var ownBundleID: String?
 
@@ -58,6 +64,8 @@ public struct DiskScanner: Sendable {
             return [root("Downloads")]
         case .largeFiles:
             return ["Downloads", "Documents", "Desktop", "Movies", "Music", "Pictures"].map { root($0) }
+        case .media:
+            return ["Downloads", "Documents", "Desktop", "Movies", "Pictures"].map { root($0) }
         }
     }
 
@@ -104,6 +112,8 @@ public struct DiskScanner: Sendable {
             }
         case .largeFiles:
             return scanLargeFiles(isCancelled: isCancelled)
+        case .media:
+            return scanMedia(isCancelled: isCancelled)
         }
     }
 
@@ -207,6 +217,92 @@ public struct DiskScanner: Sendable {
         }
         let status: CategoryStatus = sawRoot ? .ok : (denied ? .permissionDenied : .notPresent)
         return CategoryResult(category: .largeFiles, items: items, status: status)
+    }
+
+    public static let photoExtensions: Set<String> = [
+        "jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "bmp", "webp",
+        "raw", "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf",
+    ]
+
+    public static let videoExtensions: Set<String> = [
+        "mov", "mp4", "m4v", "avi", "mkv", "mts", "m2ts", "wmv", "flv", "webm",
+        "3gp", "mpg", "mpeg", "mxf", "braw", "r3d", "insv",
+    ]
+
+    public static func mediaKind(of url: URL) -> MediaKind? {
+        let ext = url.pathExtension.lowercased()
+        if videoExtensions.contains(ext) { return .video }
+        if photoExtensions.contains(ext) { return .photo }
+        return nil
+    }
+
+    /// The project keyword found in the file's name or any folder between it and the home folder.
+    func project(of url: URL) -> String? {
+        var path = url.standardizedFileURL.path
+        if path.hasPrefix(home.path + "/") { path = String(path.dropFirst(home.path.count + 1)) }
+        let lowered = path.lowercased()
+        return options.projectKeywords.first { !$0.isEmpty && lowered.contains($0.lowercased()) }
+    }
+
+    /// Photos and videos in the personal folders. Libraries and other packages are not opened.
+    private func scanMedia(isCancelled: () -> Bool) -> CategoryResult {
+        let fm = FileManager.default
+        let keys = Self.itemKeys
+        var items: [ScanItem] = []
+        var sawRoot = false
+        var denied = false
+
+        for root in roots(for: .media) {
+            switch Self.list(root.url, skipHidden: true) {
+            case .missing:
+                continue
+            case .denied:
+                denied = true
+                continue
+            case .children:
+                sawRoot = true
+            }
+
+            guard let walker = fm.enumerator(
+                at: root.url,
+                includingPropertiesForKeys: Array(keys),
+                options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                errorHandler: { _, _ in true })
+            else { continue }
+
+            for case let url as URL in walker {
+                if isCancelled() { break }
+                guard let kind = Self.mediaKind(of: url) else { continue }
+                let values = try? url.resourceValues(forKeys: keys)
+                guard values?.isRegularFile == true else { continue }
+
+                let size = Self.fileBytes(values)
+                let owner = project(of: url)
+                guard owner != nil || size >= options.mediaMinimumSize else { continue }
+
+                items.append(ScanItem(
+                    url: url,
+                    category: .media,
+                    name: url.lastPathComponent,
+                    detail: relativeFolder(of: url),
+                    size: size,
+                    modified: values?.contentModificationDate,
+                    isDirectory: false,
+                    mediaKind: kind,
+                    project: owner))
+            }
+        }
+
+        items.sort { $0.size > $1.size }
+        var kept: [MediaKind: Int] = [:]
+        items = items.filter { item in
+            if item.project != nil { return true }
+            guard let kind = item.mediaKind else { return false }
+            kept[kind, default: 0] += 1
+            return kept[kind, default: 0] <= options.mediaLimitPerKind
+        }
+        let status: CategoryStatus = sawRoot ? .ok : (denied ? .permissionDenied : .notPresent)
+        return CategoryResult(category: .media, items: items, status: status)
     }
 
     /// The containing folder, written relative to the home folder ("Movies/Exports").

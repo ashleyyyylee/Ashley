@@ -1,5 +1,6 @@
 import AppKit
 import CleanerCore
+import QuickLook
 import SwiftUI
 
 struct ContentView: View {
@@ -30,10 +31,11 @@ struct ContentView: View {
             .padding([.horizontal, .bottom], 14)
             .padding(.top, 4)
         }
-        .frame(minWidth: 920, minHeight: 600)
-        .foregroundStyle(.white)
+        .frame(minWidth: 960, minHeight: 620)
+        .foregroundStyle(Theme.ink)
         .tint(Theme.accent)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
+        .quickLookPreview($model.previewURL)
         .confirmationDialog(
             "Clean \(ByteFormat.string(Cleaner.plannedBytes(model.selectedItems)))?",
             isPresented: $confirmingClean,
@@ -43,6 +45,14 @@ struct ContentView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(confirmationMessage)
+        }
+        .alert(
+            "That will not fit",
+            isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.notice ?? "")
         }
         .task {
             if model.scansOnLaunch { model.scan() }
@@ -57,7 +67,7 @@ struct ContentView: View {
         case .scanning, .results:
             CategoryDetail(category: model.focus)
         case .cleaning:
-            CleaningView()
+            BusyView()
         case .finished:
             FinishedView()
         }
@@ -162,11 +172,11 @@ private struct StorageCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color.white.opacity(0.10))
+                .fill(Color.white.opacity(0.55))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
+                .strokeBorder(Color.white.opacity(0.9), lineWidth: 0.75)
         )
     }
 }
@@ -204,11 +214,8 @@ private struct CategoryRow: View {
         .padding(.horizontal, 6)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(isFocused ? 0.18 : 0))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(isFocused ? 0.30 : 0), lineWidth: 0.75)
+                .fill(Color.white.opacity(isFocused ? 0.80 : 0))
+                .shadow(color: Theme.ink.opacity(isFocused ? 0.10 : 0), radius: 6, y: 2)
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -248,8 +255,9 @@ private struct ActionBar: View {
     @Binding var confirmingClean: Bool
 
     var body: some View {
-        let selected = model.selectedItems
-        let bytes = Cleaner.plannedBytes(selected)
+        let selected = Cleaner.plan(model.selectedItems)
+        let bytes = selected.reduce(0) { $0 + $1.size }
+        let movable = model.movableSelection
 
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
@@ -261,6 +269,20 @@ private struct ActionBar: View {
                     .foregroundStyle(Theme.secondaryText)
             }
             Spacer()
+
+            Button {
+                model.showingMoveOptions = true
+            } label: {
+                Label("Move to…", systemImage: "externaldrive")
+            }
+            .glassButton()
+            .controlSize(.large)
+            .disabled(movable.isEmpty || model.phase != .results)
+            .help("Copy the ticked photos, videos and files to a drive or cloud folder, then put the originals in the Trash")
+            .popover(isPresented: $model.showingMoveOptions, arrowEdge: .top) {
+                MoveOptions(model: model, items: movable)
+            }
+
             Button {
                 confirmingClean = true
             } label: {
@@ -277,8 +299,72 @@ private struct ActionBar: View {
 
     private func caption(count: Int) -> String {
         if model.phase == .scanning { return "Scanning… you can review results as they arrive." }
-        if count == 0 { return "Tick the things you want to remove." }
+        if count == 0 { return "Tick the things you want to remove or move." }
         return count == 1 ? "1 item" : "\(count) items"
+    }
+}
+
+/// The list of places the ticked files can go.
+private struct MoveOptions: View {
+    @ObservedObject var model: AppModel
+    let items: [ScanItem]
+
+    var body: some View {
+        let bytes = items.reduce(0) { $0 + $1.size }
+
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Move \(items.count == 1 ? "1 item" : "\(items.count) items") · \(ByteFormat.string(bytes))")
+                .font(.headline)
+                .padding(.horizontal, 8)
+                .padding(.bottom, 4)
+
+            ForEach(model.suggestedDestinations()) { destination in
+                MoveOptionRow(symbol: destination.symbol, title: destination.name) {
+                    model.chooseDestinationAndMove(startingAt: destination.url)
+                }
+            }
+            MoveOptionRow(symbol: "folder", title: "Choose Folder…") {
+                model.chooseDestinationAndMove()
+            }
+
+            Text("Each file is copied and checked first. Only then does the original go to the Trash.")
+                .font(.caption)
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 8)
+                .padding(.top, 6)
+        }
+        .padding(12)
+        .frame(width: 290)
+        .foregroundStyle(Theme.ink)
+        .background(Color(red: 0.93, green: 0.96, blue: 1.0))
+        .preferredColorScheme(.light)
+    }
+}
+
+private struct MoveOptionRow: View {
+    let symbol: String
+    let title: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                SymbolTile(symbol: symbol, size: 26)
+                Text(title).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 5)
+            .padding(.horizontal, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color.white.opacity(isHovered ? 0.95 : 0.55))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -291,13 +377,14 @@ private struct WelcomeView: View {
         VStack(spacing: 16) {
             Image(systemName: "sparkles")
                 .font(.system(size: 46, weight: .medium))
+                .foregroundStyle(Theme.accent)
                 .frame(width: 104, height: 104)
                 .glassPanel(cornerRadius: 52)
 
             Text("See what is taking up space")
                 .font(.largeTitle.weight(.semibold))
 
-            Text("Swift looks for app caches, logs, old downloads and large files.\nNothing is removed until you choose Clean.")
+            Text("Swift looks for app caches, logs, old downloads, large files, photos and videos.\nNothing is removed until you choose Clean or Move.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.secondaryText)
 
@@ -337,19 +424,25 @@ private struct CategoryDetail: View {
                         Text(ByteFormat.string(result.totalSize))
                             .font(.title2.weight(.semibold))
                             .monospacedDigit()
-                        Button(model.checkState(of: category) == .on ? "Deselect All" : "Select All") {
-                            model.toggle(category)
+                        Button(model.visibleCheckState(in: category) == .on ? "Deselect All" : "Select All") {
+                            model.toggleVisible(in: category)
                         }
                         .buttonStyle(.plain)
                         .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.highlight)
+                        .foregroundStyle(Theme.accent)
                     }
                 }
             }
             .padding(18)
 
+            if category == .media, let result, !result.items.isEmpty {
+                MediaFilterBar()
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 12)
+            }
+
             Rectangle()
-                .fill(Color.white.opacity(0.16))
+                .fill(Theme.hairline)
                 .frame(height: 1)
 
             content(result)
@@ -368,13 +461,21 @@ private struct CategoryDetail: View {
             case .ok where result.items.isEmpty:
                 Placeholder(symbol: "checkmark.circle", title: "All clean", message: emptyMessage)
             case .ok:
-                ScrollView {
-                    LazyVStack(spacing: 4) {
-                        ForEach(result.items) { item in
-                            ItemRow(item: item)
+                let visible = model.visibleItems(in: category)
+                if visible.isEmpty {
+                    Placeholder(
+                        symbol: "line.3.horizontal.decrease.circle",
+                        title: "Nothing matches",
+                        message: filterEmptyMessage)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 4) {
+                            ForEach(visible) { item in
+                                ItemRow(item: item)
+                            }
                         }
+                        .padding(10)
                     }
-                    .padding(10)
                 }
             }
         } else if model.phase == .scanning {
@@ -392,7 +493,48 @@ private struct CategoryDetail: View {
         switch category {
         case .oldDownloads: return "Nothing in Downloads has sat untouched for 90 days."
         case .largeFiles: return "No files over 100 MB in your personal folders."
+        case .media: return "No photos or videos found in your personal folders."
         default: return "Nothing to remove."
+        }
+    }
+
+    private var filterEmptyMessage: String {
+        model.mediaFilter == .project
+            ? "No photo or video has “\(MediaFilter.projectName)” in its name or folder."
+            : "Try a different filter."
+    }
+}
+
+/// All / Videos / Photos / Chase.
+private struct MediaFilterBar: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(MediaFilter.allCases) { filter in
+                let isOn = model.mediaFilter == filter
+                Button {
+                    model.mediaFilter = filter
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(filter.title)
+                        Text("\(model.count(filter))")
+                            .foregroundStyle(isOn ? Color.white.opacity(0.85) : Theme.tertiaryText)
+                            .monospacedDigit()
+                    }
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(isOn ? Color.white : Theme.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(isOn ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Color.white.opacity(0.65))))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(isOn ? 0.35 : 0.95), lineWidth: 0.75))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(filter.title), \(model.count(filter)) items")
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+            Spacer()
         }
     }
 }
@@ -402,19 +544,26 @@ private struct ItemRow: View {
     let item: ScanItem
     @State private var isHovered = false
 
+    private var isMedia: Bool { item.mediaKind != nil }
+
     var body: some View {
         HStack(spacing: 10) {
             CheckBox(state: model.isSelected(item) ? .on : .off, label: "Select \(item.name)") {
                 model.toggle(item)
             }
-            Image(nsImage: Finder.icon(for: item))
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 28, height: 28)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(Finder.title(for: item))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+            Thumbnail(item: item, size: isMedia ? 44 : 28)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(Finder.title(for: item))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let project = item.project {
+                        Tag(text: project, strong: true)
+                    }
+                    if let kind = item.mediaKind {
+                        Tag(text: kind == .video ? "Video" : "Photo")
+                    }
+                }
                 Text(Finder.subtitle(for: item))
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryText)
@@ -426,10 +575,27 @@ private struct ItemRow: View {
                 .foregroundStyle(Theme.secondaryText)
                 .monospacedDigit()
             Button {
+                model.preview(item)
+            } label: {
+                Label("Preview", systemImage: "eye")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Color.white.opacity(0.85)))
+                    .overlay(Capsule().strokeBorder(Color.white, lineWidth: 0.75))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("See what this file is")
+            .accessibilityLabel("Preview \(item.name)")
+            Button {
                 Finder.reveal(item)
             } label: {
-                Image(systemName: "magnifyingglass.circle")
+                Image(systemName: "folder")
                     .foregroundStyle(Theme.secondaryText)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Show in Finder")
@@ -439,10 +605,13 @@ private struct ItemRow: View {
         .padding(.horizontal, 8)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(isHovered ? 0.16 : 0.07))
+                .fill(Color.white.opacity(isHovered ? 0.80 : 0.45))
         )
         .onHover { isHovered = $0 }
+        // Rows can be dragged out, for example onto an upload page in a browser.
+        .onDrag { NSItemProvider(object: item.url as NSURL) }
         .contextMenu {
+            Button("Preview") { model.preview(item) }
             Button("Show in Finder") { Finder.reveal(item) }
             Button(model.isSelected(item) ? "Deselect" : "Select") { model.toggle(item) }
         }
@@ -496,12 +665,12 @@ private struct PermissionNotice: View {
     }
 }
 
-private struct CleaningView: View {
+private struct BusyView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         VStack(spacing: 14) {
-            Text("Cleaning…").font(.title2.weight(.semibold))
+            Text(model.busyTitle).font(.title2.weight(.semibold))
             GlassBar(fraction: model.cleanProgress)
                 .frame(width: 280)
             Text("\(Int(model.cleanProgress * 100))%")
@@ -515,35 +684,71 @@ private struct CleaningView: View {
 private struct FinishedView: View {
     @EnvironmentObject private var model: AppModel
 
+    private struct Summary {
+        var headline = "All done"
+        var note: String?
+        var failures: [CleanFailure] = []
+    }
+
+    private var summary: Summary {
+        switch model.outcome {
+        case .cleaned(let report):
+            var summary = Summary(failures: report.failures)
+            if report.deletedBytes > 0 {
+                summary.headline = "\(ByteFormat.string(report.deletedBytes)) freed"
+            } else if report.trashedBytes > 0 {
+                summary.headline = "Moved to the Trash"
+            } else if !report.failures.isEmpty {
+                summary.headline = "Nothing was removed"
+            }
+            if report.trashedBytes > 0 {
+                summary.note = "\(ByteFormat.string(report.trashedBytes)) was moved to the Trash. Empty the Trash to get that space back."
+            }
+            return summary
+        case .moved(let report, let destination):
+            var summary = Summary(failures: report.failures)
+            if report.movedBytes > 0 {
+                summary.headline = "\(ByteFormat.string(report.movedBytes)) moved to \(destination)"
+                summary.note = "Each copy was checked. The originals are in the Trash; empty it to get the space back."
+            } else {
+                summary.headline = "Nothing was moved"
+            }
+            return summary
+        case nil:
+            return Summary()
+        }
+    }
+
     var body: some View {
-        let report = model.report ?? CleanReport()
+        let summary = summary
 
         VStack(spacing: 14) {
-            Image(systemName: report.failures.isEmpty ? "checkmark" : "exclamationmark")
+            Image(systemName: summary.failures.isEmpty ? "checkmark" : "exclamationmark")
                 .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(report.failures.isEmpty ? Color.white : Color.orange)
+                .foregroundStyle(summary.failures.isEmpty ? Theme.accent : Color.orange)
                 .frame(width: 92, height: 92)
                 .glassPanel(cornerRadius: 46)
 
-            Text(headline(report))
+            Text(summary.headline)
                 .font(.largeTitle.weight(.semibold))
                 .monospacedDigit()
+                .multilineTextAlignment(.center)
 
-            if report.trashedBytes > 0 {
-                Text("\(ByteFormat.string(report.trashedBytes)) was moved to the Trash. Empty the Trash to get that space back.")
+            if let note = summary.note {
+                Text(note)
                     .foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center)
             }
 
-            if !report.failures.isEmpty {
+            if !summary.failures.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(report.failures.count == 1
-                        ? "1 item could not be removed"
-                        : "\(report.failures.count) items could not be removed")
+                    Text(summary.failures.count == 1
+                        ? "1 item was left where it is"
+                        : "\(summary.failures.count) items were left where they are")
                         .font(.headline)
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
-                            ForEach(report.failures, id: \.item.id) { failure in
+                            ForEach(summary.failures, id: \.item.id) { failure in
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(failure.item.name).lineLimit(1).truncationMode(.middle)
                                     Text(failure.reason)
@@ -560,7 +765,7 @@ private struct FinishedView: View {
                 .frame(maxWidth: 440)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.white.opacity(0.10))
+                        .fill(Color.white.opacity(0.55))
                 )
             }
 
@@ -573,11 +778,5 @@ private struct FinishedView: View {
             .padding(.top, 6)
         }
         .padding(40)
-    }
-
-    private func headline(_ report: CleanReport) -> String {
-        if report.deletedBytes > 0 { return "\(ByteFormat.string(report.deletedBytes)) freed" }
-        if report.trashedBytes > 0 { return "Moved to the Trash" }
-        return report.failures.isEmpty ? "All done" : "Nothing was removed"
     }
 }

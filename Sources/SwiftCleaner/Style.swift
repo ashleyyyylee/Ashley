@@ -1,47 +1,88 @@
 import AppKit
 import CleanerCore
+import QuickLookThumbnailing
 import SwiftUI
 
 // MARK: - Colours
 
 enum Theme {
-    static let accent = Color(red: 0.22, green: 0.58, blue: 1.0)
-    static let highlight = Color(red: 0.62, green: 0.86, blue: 1.0)
-    static let secondaryText = Color.white.opacity(0.74)
-    static let tertiaryText = Color.white.opacity(0.5)
-
-    static let backdropTop = Color(red: 0.10, green: 0.42, blue: 0.95)
-    static let backdropMiddle = Color(red: 0.04, green: 0.25, blue: 0.72)
-    static let backdropBottom = Color(red: 0.02, green: 0.08, blue: 0.30)
+    /// Deep navy used for text on the pale glass.
+    static let ink = Color(red: 0.06, green: 0.15, blue: 0.36)
+    static let secondaryText = ink.opacity(0.68)
+    static let tertiaryText = ink.opacity(0.42)
+    static let accent = Color(red: 0.16, green: 0.47, blue: 0.96)
+    static let accentLight = Color(red: 0.43, green: 0.70, blue: 1.0)
+    static let hairline = ink.opacity(0.09)
 }
 
-/// The blue the glass sits on: a deep gradient with two soft glows for the glass to pick up.
+/// Pale, softly clouded blue with a fine grain, for the glass to sit on.
 struct BlueBackdrop: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Theme.backdropTop, Theme.backdropMiddle, Theme.backdropBottom],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing)
-            Circle()
-                .fill(Color.cyan.opacity(0.30))
-                .frame(width: 460, height: 460)
-                .blur(radius: 130)
-                .offset(x: 120, y: -260)
-            Circle()
-                .fill(Color(red: 0.42, green: 0.36, blue: 1.0).opacity(0.32))
-                .frame(width: 520, height: 520)
-                .blur(radius: 150)
-                .offset(x: -300, y: 300)
+                colors: [
+                    Color(red: 0.94, green: 0.96, blue: 0.99),
+                    Color(red: 0.86, green: 0.92, blue: 0.99),
+                    Color(red: 0.80, green: 0.89, blue: 0.99),
+                ],
+                startPoint: .top,
+                endPoint: .bottom)
+            Capsule()
+                .fill(Color(red: 0.36, green: 0.61, blue: 0.95).opacity(0.75))
+                .frame(width: 420, height: 150)
+                .rotationEffect(.degrees(28))
+                .blur(radius: 70)
+                .offset(x: 330, y: -150)
+            Ellipse()
+                .fill(Color(red: 0.55, green: 0.75, blue: 0.98).opacity(0.70))
+                .frame(width: 300, height: 520)
+                .blur(radius: 90)
+                .offset(x: -380, y: -120)
+            Ellipse()
+                .fill(Color(red: 0.50, green: 0.70, blue: 0.97).opacity(0.55))
+                .frame(width: 360, height: 320)
+                .blur(radius: 100)
+                .offset(x: -250, y: 300)
+            Ellipse()
+                .fill(Color.white.opacity(0.70))
+                .frame(width: 320, height: 300)
+                .blur(radius: 90)
+                .offset(x: -40, y: -60)
+            Image(nsImage: Grain.image)
+                .resizable(resizingMode: .tile)
+                .opacity(0.10)
+                .blendMode(.overlay)
+                .allowsHitTesting(false)
         }
         .ignoresSafeArea()
     }
 }
 
+/// A small tile of random grey speckle, generated once.
+private enum Grain {
+    static let image: NSImage = {
+        let side = 192
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        for index in pixels.indices {
+            pixels[index] = UInt8.random(in: 40...215)
+        }
+        guard
+            let provider = CGDataProvider(data: Data(pixels) as CFData),
+            let speckle = CGImage(
+                width: side, height: side,
+                bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return NSImage(size: NSSize(width: 1, height: 1)) }
+        return NSImage(cgImage: speckle, size: NSSize(width: side / 2, height: side / 2))
+    }()
+}
+
 // MARK: - Glass
 
 extension View {
-    /// Puts the view on a pane of frosted blue glass.
+    /// Puts the view on a pane of frosted glass.
     func glassPanel(cornerRadius: CGFloat = 20) -> some View {
         modifier(FrostedPanel(cornerRadius: cornerRadius))
     }
@@ -58,10 +99,14 @@ private struct FrostedPanel: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         content
-            .background(shape.fill(LinearGradient(
-                colors: [Color.white.opacity(0.17), Color.white.opacity(0.07)],
-                startPoint: .top,
-                endPoint: .bottom)))
+            .background(
+                shape
+                    .fill(LinearGradient(
+                        colors: [Color.white.opacity(0.66), Color.white.opacity(0.40)],
+                        startPoint: .top,
+                        endPoint: .bottom))
+                    .shadow(color: Theme.ink.opacity(0.10), radius: 18, y: 8)
+            )
             .overlay(shape.strokeBorder(GlassEdge.rim, lineWidth: 1))
     }
 }
@@ -83,7 +128,7 @@ private struct GlassButton: ViewModifier {
 }
 
 #if compiler(>=6.2)
-/// Real Liquid Glass: blue-tinted for the main action, clear for secondary ones.
+/// Real Liquid Glass: blue-tinted for the main action, plain for secondary ones.
 @available(macOS 26.0, *)
 private struct LiquidGlassButtonStyle: ButtonStyle {
     let prominent: Bool
@@ -100,11 +145,11 @@ private struct LiquidGlassButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(prominent ? Color.white : Theme.ink)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 9)
                 .glassEffect(
-                    prominent ? .regular.tint(Theme.accent).interactive() : .clear.interactive(),
+                    prominent ? .regular.tint(Theme.accent).interactive() : .regular.interactive(),
                     in: .capsule)
                 .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
                 .contentShape(Capsule())
@@ -116,7 +161,7 @@ private struct LiquidGlassButtonStyle: ButtonStyle {
 private enum GlassEdge {
     /// Bright along the top edge, fading out below, like light catching a pane.
     static let rim = LinearGradient(
-        colors: [Color.white.opacity(0.60), Color.white.opacity(0.10)],
+        colors: [Color.white.opacity(0.95), Color.white.opacity(0.45)],
         startPoint: .top,
         endPoint: .bottom)
 }
@@ -136,7 +181,7 @@ private struct FrostedButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(prominent ? Color.white : Theme.ink)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 9)
                 .background(Capsule().fill(fill))
@@ -144,14 +189,16 @@ private struct FrostedButtonStyle: ButtonStyle {
                     // Gloss across the top half.
                     Capsule()
                         .fill(LinearGradient(
-                            colors: [Color.white.opacity(0.30), Color.white.opacity(0)],
+                            colors: [Color.white.opacity(prominent ? 0.32 : 0.55), Color.white.opacity(0)],
                             startPoint: .top,
                             endPoint: .center))
                         .padding(1.5)
                         .allowsHitTesting(false)
                 )
                 .overlay(Capsule().strokeBorder(GlassEdge.rim, lineWidth: 1))
-                .shadow(color: prominent ? Theme.accent.opacity(0.55) : .clear, radius: 12, y: 5)
+                .shadow(
+                    color: prominent ? Theme.accent.opacity(0.40) : Theme.ink.opacity(0.12),
+                    radius: prominent ? 12 : 8, y: 4)
                 .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -161,11 +208,11 @@ private struct FrostedButtonStyle: ButtonStyle {
         private var fill: AnyShapeStyle {
             if prominent {
                 return AnyShapeStyle(LinearGradient(
-                    colors: [Color(red: 0.36, green: 0.72, blue: 1.0), Color(red: 0.10, green: 0.44, blue: 1.0)],
+                    colors: [Color(red: 0.36, green: 0.66, blue: 1.0), Color(red: 0.11, green: 0.43, blue: 0.95)],
                     startPoint: .top,
                     endPoint: .bottom))
             }
-            return AnyShapeStyle(Color.white.opacity(0.14))
+            return AnyShapeStyle(Color.white.opacity(0.62))
         }
     }
 }
@@ -178,12 +225,12 @@ struct GlassBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.16))
+                Capsule().fill(Theme.ink.opacity(0.10))
                 Capsule()
                     .fill(LinearGradient(
                         colors: warning
                             ? [Color.orange, Color.red]
-                            : [Theme.highlight, Color.white],
+                            : [Theme.accentLight, Theme.accent],
                         startPoint: .leading,
                         endPoint: .trailing))
                     .frame(width: max(6, proxy.size.width * min(1, max(0, fraction))))
@@ -215,7 +262,7 @@ struct CheckBox: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .regular))
-                .foregroundStyle(state == .off ? Theme.tertiaryText : Color.white)
+                .foregroundStyle(state == .off ? Theme.tertiaryText : Theme.accent)
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
@@ -234,16 +281,80 @@ struct SymbolTile: View {
         let shape = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
         shape
             .fill(LinearGradient(
-                colors: [Color.white.opacity(0.30), Color.white.opacity(0.12)],
+                colors: [Color.white.opacity(0.95), Color.white.opacity(0.60)],
                 startPoint: .top,
                 endPoint: .bottom))
-            .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75))
+            .overlay(shape.strokeBorder(Color.white, lineWidth: 0.75))
+            .shadow(color: Theme.ink.opacity(0.10), radius: 3, y: 1)
             .frame(width: size, height: size)
             .overlay(
                 Image(systemName: symbol)
-                    .font(.system(size: size * 0.48, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: size * 0.46, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
             )
+    }
+}
+
+/// A small rounded label, such as "Chase" or "Video".
+struct Tag: View {
+    let text: String
+    var strong = false
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(strong ? Color.white : Theme.accent)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(strong ? Theme.accent : Theme.accent.opacity(0.12)))
+    }
+}
+
+/// A real picture of the file where macOS can make one, otherwise its icon.
+struct Thumbnail: View {
+    let item: ScanItem
+    var size: CGFloat = 28
+    @State private var picture: NSImage?
+
+    var body: some View {
+        Group {
+            if let picture {
+                Image(nsImage: picture)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                Image(nsImage: Finder.icon(for: item))
+                    .resizable()
+                    .interpolation(.high)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.18, style: .continuous))
+        .task(id: item.id) {
+            guard item.mediaKind != nil else { return }
+            picture = await Thumbnails.picture(for: item.url, side: size)
+        }
+    }
+}
+
+@MainActor
+enum Thumbnails {
+    private static let cache = NSCache<NSString, NSImage>()
+
+    static func picture(for url: URL, side: CGFloat) async -> NSImage? {
+        let key = url.path as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        let request = QLThumbnailGenerator.Request(
+            fileAt: url,
+            size: CGSize(width: side, height: side),
+            scale: 2,
+            representationTypes: .thumbnail)
+        guard let made = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) else {
+            return nil
+        }
+        let image = made.nsImage
+        cache.setObject(image, forKey: key)
+        return image
     }
 }
 

@@ -31,10 +31,14 @@
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Swift looks for large files on your Desktop. Nothing is removed until you choose Clean.</string>
+	<string>Swift looks for large files, photos and videos on your Desktop. Nothing is removed until you choose Clean.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Swift looks for large files in Documents. Nothing is removed until you choose Clean.</string>
+	<string>Swift looks for large files, photos and videos in Documents. Nothing is removed until you choose Clean.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Swift moves the files you choose onto your external drive.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>Swift moves the files you choose into your cloud drive folder.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Swift looks for old and large files in Downloads. Nothing is removed until you choose Clean.</string>
+	<string>Swift looks for old files, large files, photos and videos in Downloads. Nothing is removed until you choose Clean.</string>
 </dict>
 </plist>

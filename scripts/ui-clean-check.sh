@@ -105,6 +105,10 @@ kept "Movies/Exports/Final cut v3.mov"
 kept "Documents/Backups/Archive 2023.zip"
 kept "Desktop/Screen Recording.mov"
 kept "Documents/Notes.txt"
+kept "Movies/Chase/Class teaser v2.mp4"
+kept "Movies/Chase/Instructor intro.mov"
+kept "Pictures/Chase Fit/Launch shoot"
+kept "Pictures/Holiday"
 
 if ! kill -0 "$pid" 2>/dev/null; then echo "::error::Swift quit during cleaning"; fail=1; fi
 [[ "$fail" == "0" ]] && echo "Clean flow removed the ticked junk and nothing else."

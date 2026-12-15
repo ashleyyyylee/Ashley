@@ -306,6 +306,153 @@ final class CleanerCoreTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: file.path))
     }
 
+    // MARK: Photos and videos
+
+    func testMediaFindsPhotosAndVideosAndTagsProjects() throws {
+        try write("Movies/Exports/holiday.MOV", bytes: 50_000)
+        try write("Pictures/Trip/beach.heic", bytes: 30_000)
+        try write("Pictures/icon.png", bytes: 100)
+        try write("Documents/notes.txt", bytes: 50_000)
+        try write("Desktop/Chase Launch/tiny.png", bytes: 100)
+        try write("Movies/reels/CHASE reel.mp4", bytes: 20_000)
+        try write("Pictures/.hidden.jpg", bytes: 50_000)
+        try write("Library/Caches/com.example.app/thumb.jpg", bytes: 50_000)
+
+        let result = scanner { $0.mediaMinimumSize = 10_000 }.scan(.media)
+
+        XCTAssertEqual(result.status, .ok)
+        XCTAssertEqual(
+            Set(result.items.map(\.name)),
+            ["holiday.MOV", "beach.heic", "tiny.png", "CHASE reel.mp4"])
+        let byName = Dictionary(uniqueKeysWithValues: result.items.map { ($0.name, $0) })
+        XCTAssertEqual(byName["holiday.MOV"]?.mediaKind, .video)
+        XCTAssertEqual(byName["beach.heic"]?.mediaKind, .photo)
+        XCTAssertNil(byName["holiday.MOV"]?.project)
+        XCTAssertEqual(byName["tiny.png"]?.project, "Chase", "matched by folder name, kept despite its size")
+        XCTAssertEqual(byName["CHASE reel.mp4"]?.project, "Chase", "matched by file name, any letter case")
+        XCTAssertEqual(byName["beach.heic"]?.detail, "Pictures/Trip")
+        XCTAssertEqual(result.items.first?.name, "holiday.MOV", "biggest first")
+        XCTAssertEqual(CategoryID.media.info.removal, .moveToTrash)
+        XCTAssertFalse(CategoryID.media.info.selectedByDefault)
+    }
+
+    func testMediaKeepsTheBiggestOfEachKindPlusProjectFiles() throws {
+        try write("Pictures/a.jpg", bytes: 30_000)
+        try write("Pictures/b.jpg", bytes: 50_000)
+        try write("Pictures/c.jpg", bytes: 40_000)
+        try write("Pictures/chase/d.jpg", bytes: 12_000)
+        try write("Movies/one.mp4", bytes: 60_000)
+        try write("Movies/two.mp4", bytes: 20_000)
+
+        let result = scanner {
+            $0.mediaMinimumSize = 10_000
+            $0.mediaLimitPerKind = 1
+        }.scan(.media)
+
+        XCTAssertEqual(result.items.map(\.name), ["one.mp4", "b.jpg", "d.jpg"])
+    }
+
+    // MARK: Moving to another folder
+
+    private func transferrer(_ scan: DiskScanner) -> Transferrer {
+        Transferrer(home: home, allowedRoots: scan.removableRoots) { url in
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    func testTransferCopiesChecksThenRemovesTheOriginal() throws {
+        let video = try write("Movies/Chase/class.mov", bytes: 40_000)
+        try write("Downloads/Shoot/raw/001.jpg", bytes: 7_000)
+        try write("Downloads/Shoot/raw/002.jpg", bytes: 8_000)
+        try write("Library/Caches/com.example.app/data.bin", bytes: 5_000)
+        let drive = home.appendingPathComponent("Volumes/Chase Drive")
+        try fm.createDirectory(at: drive, withIntermediateDirectories: true)
+
+        let scan = scanner { $0.mediaMinimumSize = 1_000 }
+        let media = scan.scan(.media).items.filter { $0.name == "class.mov" }
+        let folder = item("Downloads/Shoot", .oldDownloads, size: 15_000)
+        let junk = scan.scan(.caches).items
+        XCTAssertEqual(media.count, 1)
+        XCTAssertEqual(junk.count, 1)
+
+        var ticks: [Int] = []
+        let report = transferrer(scan).transfer(
+            media + [folder] + junk, to: drive, progress: { done, _ in ticks.append(done) })
+
+        XCTAssertTrue(report.failures.isEmpty, "\(report.failures.map(\.reason))")
+        XCTAssertEqual(Set(report.moved.map(\.name)), ["class.mov", "Shoot"])
+        XCTAssertEqual(report.movedBytes, 55_000)
+        XCTAssertEqual(ticks.last, 2, "junk is not moved")
+
+        let copiedVideo = drive.appendingPathComponent("Movies/Chase/class.mov")
+        XCTAssertEqual(try Data(contentsOf: copiedVideo).count, 40_000)
+        XCTAssertTrue(fm.fileExists(atPath: drive.appendingPathComponent("Downloads/Shoot/raw/001.jpg").path))
+        XCTAssertTrue(fm.fileExists(atPath: drive.appendingPathComponent("Downloads/Shoot/raw/002.jpg").path))
+        XCTAssertFalse(fm.fileExists(atPath: video.path))
+        XCTAssertFalse(fm.fileExists(atPath: home.appendingPathComponent("Downloads/Shoot").path))
+        XCTAssertTrue(
+            fm.fileExists(atPath: home.appendingPathComponent("Library/Caches/com.example.app/data.bin").path))
+    }
+
+    func testTransferNeverOverwritesWhatIsAlreadyThere() throws {
+        try write("Movies/clip.mov", bytes: 9_000)
+        let existing = try write("Drive/Movies/clip.mov", bytes: 123)
+        let drive = home.appendingPathComponent("Drive")
+
+        let report = transferrer(scanner()).transfer([item("Movies/clip.mov", .media, size: 9_000)], to: drive)
+
+        XCTAssertTrue(report.failures.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: existing).count, 123, "the file already on the drive is untouched")
+        XCTAssertEqual(try Data(contentsOf: drive.appendingPathComponent("Movies/clip 2.mov")).count, 9_000)
+    }
+
+    func testTransferKeepsTheOriginalWhenTheCopyFails() throws {
+        try XCTSkipIf(getuid() == 0, "root can write anywhere")
+        let video = try write("Movies/clip.mov", bytes: 9_000)
+        let drive = home.appendingPathComponent("Locked")
+        try fm.createDirectory(at: drive, withIntermediateDirectories: true)
+        try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: drive.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: drive.path) }
+
+        let report = transferrer(scanner()).transfer([item("Movies/clip.mov", .media, size: 9_000)], to: drive)
+
+        XCTAssertEqual(report.failures.count, 1)
+        XCTAssertTrue(report.moved.isEmpty)
+        XCTAssertEqual(report.movedBytes, 0)
+        XCTAssertTrue(fm.fileExists(atPath: video.path))
+    }
+
+    func testTransferKeepsTheOriginalWhenItCannotBeTrashed() throws {
+        let video = try write("Movies/clip.mov", bytes: 9_000)
+        let drive = home.appendingPathComponent("Drive")
+        struct Nope: Error {}
+        let stubborn = Transferrer(home: home, allowedRoots: scanner().removableRoots) { _ in throw Nope() }
+
+        let report = stubborn.transfer([item("Movies/clip.mov", .media, size: 9_000)], to: drive)
+
+        XCTAssertEqual(report.failures.count, 1)
+        XCTAssertEqual(report.movedBytes, 9_000, "the copy is safely on the drive")
+        XCTAssertTrue(fm.fileExists(atPath: video.path))
+        XCTAssertTrue(fm.fileExists(atPath: drive.appendingPathComponent("Movies/clip.mov").path))
+    }
+
+    func testTransferRefusesBadSourcesAndDestinations() throws {
+        let outside = try write("Elsewhere/keep.mov", bytes: 1_000)
+        try write("Downloads/Shoot/a.jpg", bytes: 1_000)
+        let mover = transferrer(scanner())
+
+        let outsideReport = mover.transfer(
+            [item("Elsewhere/keep.mov", .media, size: 1_000)], to: home.appendingPathComponent("Drive"))
+        XCTAssertEqual(outsideReport.failures.count, 1)
+        XCTAssertTrue(fm.fileExists(atPath: outside.path))
+
+        let insideItself = mover.transfer(
+            [item("Downloads/Shoot", .oldDownloads, size: 1_000)],
+            to: home.appendingPathComponent("Downloads/Shoot/backup"))
+        XCTAssertEqual(insideItself.failures.count, 1)
+        XCTAssertTrue(fm.fileExists(atPath: home.appendingPathComponent("Downloads/Shoot/a.jpg").path))
+    }
+
     // MARK: Formatting
 
     func testByteFormatting() {

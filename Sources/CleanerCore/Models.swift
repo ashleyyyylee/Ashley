@@ -8,8 +8,14 @@ public enum CategoryID: String, CaseIterable, Identifiable, Sendable {
     case developer
     case oldDownloads
     case largeFiles
+    case media
 
     public var id: String { rawValue }
+}
+
+public enum MediaKind: String, Sendable {
+    case photo
+    case video
 }
 
 /// How an item leaves the disk when it is cleaned.
@@ -75,6 +81,13 @@ extension CategoryID {
                 symbol: "externaldrive",
                 removal: .moveToTrash,
                 selectedByDefault: false)
+        case .media:
+            return CategoryInfo(
+                title: "Photos & Videos",
+                summary: "Photos and footage in your personal folders, biggest first. Move them to a drive or remove them.",
+                symbol: "photo.on.rectangle",
+                removal: .moveToTrash,
+                selectedByDefault: false)
         }
     }
 }
@@ -90,13 +103,18 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public let size: Int64
     public let modified: Date?
     public let isDirectory: Bool
+    /// Set for photos and videos.
+    public let mediaKind: MediaKind?
+    /// Project the file belongs to, judged by its name or folder (for example "Chase").
+    public let project: String?
 
     /// The file path. An item listed in two categories shares one id, so ticking it once ticks it everywhere.
     public var id: String { url.path }
 
     public init(
         url: URL, category: CategoryID, name: String, detail: String,
-        size: Int64, modified: Date?, isDirectory: Bool
+        size: Int64, modified: Date?, isDirectory: Bool,
+        mediaKind: MediaKind? = nil, project: String? = nil
     ) {
         self.url = url
         self.category = category
@@ -105,6 +123,8 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         self.size = size
         self.modified = modified
         self.isDirectory = isDirectory
+        self.mediaKind = mediaKind
+        self.project = project
     }
 }
 
