@@ -42,7 +42,13 @@ on run argv
               set end of labels to (title of candidate) as text
             end try
             try
-              set end of labels to (description of candidate) as text
+              set end of labels to (accessibility description of candidate) as text
+            end try
+            try
+              set end of labels to (value of attribute "AXTitle" of candidate) as text
+            end try
+            try
+              set end of labels to (value of attribute "AXDescription" of candidate) as text
             end try
             if labels contains wanted then set found to candidate
             set AppleScript's text item delimiters to "|"
