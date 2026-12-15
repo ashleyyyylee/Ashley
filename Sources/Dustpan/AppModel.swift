@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
     /// Folder treated as the home folder. Overridable with `-DustpanHome <path>` for demos and testing.
     let home: URL
     /// Start scanning as soon as the window opens (`-DustpanAutoScan YES`).
+    /// `-DustpanFocus <category>` picks which category is shown first.
     let scansOnLaunch: Bool
 
     private var task: Task<Void, Never>?
@@ -54,6 +55,9 @@ final class AppModel: ObservableObject {
             home = FileManager.default.homeDirectoryForCurrentUser
         }
         scansOnLaunch = defaults.bool(forKey: "DustpanAutoScan")
+        if let raw = defaults.string(forKey: "DustpanFocus"), let category = CategoryID(rawValue: raw) {
+            focus = category
+        }
         disk = DiskUsage.current(for: home)
     }
 
