@@ -51,6 +51,17 @@ struct HQApp: App {
                 Button("Upcoming") { model.route = .upcoming }.keyboardShortcut("2")
                 Button("Inbox") { model.route = .inbox }.keyboardShortcut("3")
                 Button("Completed") { model.route = .completed }.keyboardShortcut("4")
+                Divider()
+                Button("Ask Jarvis") {
+                    model.route = .home
+                    JarvisStore.shared.focusAsk()
+                }
+                .keyboardShortcut("j")
+                Button("Brief Me") {
+                    model.route = .home
+                    JarvisStore.shared.brief()
+                }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
             }
         }
 
@@ -110,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject var jarvis = JarvisStore.shared
+    @State var apiKey = ""
     @AppStorage("userName") var name = "Ashley"
     @AppStorage("appearance") var appearance = Appearance.system.rawValue
     @AppStorage("quickAddShortcut") var shortcut = ShortcutPreset.optionSpace.rawValue
@@ -122,6 +135,30 @@ struct SettingsView: View {
             Section("You") {
                 TextField("Name on the Home screen", text: $name)
                 Stepper("Daily goal: \(dailyGoal) tasks", value: $dailyGoal, in: 1...50)
+            }
+            Section {
+                if jarvis.hasKey {
+                    LabeledContent("API key") {
+                        HStack {
+                            Label("Saved in your Keychain", systemImage: "lock.fill")
+                                .foregroundStyle(.secondary)
+                            Button("Remove") { jarvis.saveKey(nil) }
+                        }
+                    }
+                } else {
+                    HStack {
+                        SecureField("Anthropic API key", text: $apiKey)
+                        Button("Save") {
+                            jarvis.saveKey(apiKey)
+                            apiKey = ""
+                        }
+                        .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            } header: {
+                Text("Jarvis")
+            } footer: {
+                Text("Jarvis uses Claude through your own Anthropic account: make a key at console.anthropic.com under API Keys. It's kept only in your Mac's Keychain. When you ask something, the tasks and calendar events Jarvis needs are sent to Anthropic to answer it. Ask from the bar on Home (⌘J), or press Tab there to switch between adding and asking.")
             }
             Section("Look") {
                 Picker("Appearance", selection: $appearance) {

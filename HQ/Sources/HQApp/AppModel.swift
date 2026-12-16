@@ -118,6 +118,9 @@ final class AppModel: ObservableObject {
 
     func open(_ task: TaskItem) { editing = task }
 
+    /// Puts all data back to an earlier copy (Jarvis's undo).
+    func restore(_ snapshot: HQData) { change { $0 = snapshot } }
+
     // MARK: Quick add
 
     func showQuickAdd(in placement: Placement? = nil, day: Day? = nil, text: String = "") {
@@ -135,7 +138,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Screenshots and demo
 
-    /// `-HQRoute today|upcoming|inbox|completed|world|project|board|detail|import|quickadd` opens a screen at launch.
+    /// `-HQRoute today|upcoming|inbox|completed|world|project|board|detail|import|quickadd|jarvis` opens a screen at launch.
     private func applyLaunchOptions(_ defaults: UserDefaults) {
         guard let option = defaults.string(forKey: "HQRoute") else { return }
         switch option {
@@ -154,6 +157,9 @@ final class AppModel: ObservableObject {
             editing = data.pinned(today: today).first
         case "import":
             showingImport = true
+        case "jarvis":
+            // After init finishes: JarvisStore reads AppModel.shared.
+            DispatchQueue.main.async { JarvisStore.shared.showDemoConversation() }
         case "quickadd":
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.showQuickAdd(text: "Invoice the hydration brand fri 3pm p1 #Chase/Brand @admin")

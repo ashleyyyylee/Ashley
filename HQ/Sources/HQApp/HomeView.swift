@@ -85,6 +85,7 @@ struct WidgetTitle: View {
 /// The command centre: everything at a glance, tasks being one part of it.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject var jarvis = JarvisStore.shared
     @AppStorage("userName") var name = "Ashley"
 
     var body: some View {
@@ -95,12 +96,17 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 22) {
                         HomeHeader(name: name)
                         CommandBar()
+                        if jarvis.isOpen {
+                            JarvisPanel()
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
                         if geo.size.width >= 1020 {
                             wide
                         } else {
                             narrow
                         }
                     }
+                    .animation(.snappy(duration: 0.25), value: jarvis.isOpen)
                     .padding(.horizontal, 40)
                     .padding(.top, 36)
                     .padding(.bottom, 50)
@@ -195,51 +201,116 @@ struct HomeHeader: View {
 
 // MARK: - Command bar
 
-/// Type anything to add it. Understands the same words as quick add.
+/// Type anything: a new task (same words as quick add), or a question or request for Jarvis.
+/// It guesses which from the words; Tab or the mode button switches.
 struct CommandBar: View {
+    enum Mode { case add, ask }
+
     @EnvironmentObject var model: AppModel
+    @ObservedObject var jarvis = JarvisStore.shared
     @State var text = ""
     @State var added: String?
+    @State var chosen: Mode?
     @FocusState var focused: Bool
 
     init() {}
 
+    private var mode: Mode { chosen ?? (JarvisIntent.looksLikeQuestion(text) ? .ask : .add) }
+
     var body: some View {
         let parsed = QuickAddParser(today: model.today).parse(text)
+        let asking = mode == .ask
         GlassCard(padding: 0, radius: 18) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.hqAccent)
-                    TextField("Add anything… “Call the bank fri 3pm !30m {20 dec} #Finance”", text: $text)
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) { chosen = asking ? .add : .ask }
+                        focused = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: asking ? "sparkles" : "plus")
+                                .font(.system(size: 11, weight: .bold))
+                            Text(asking ? "Ask" : "Add").font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .foregroundStyle(asking ? Color.hqAccent : Color.secondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(asking ? Color.hqAccentSoft : Color.primary.opacity(0.06)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Switch between adding a task and asking Jarvis (Tab)")
+
+                    TextField(asking ? "Ask Jarvis… “What's my week like?” “Move everything in Chase to tomorrow”"
+                                     : "Add a task, or ask Jarvis… “Call the bank fri 3pm !30m #Finance”",
+                              text: $text)
                         .textFieldStyle(.plain)
                         .font(.system(size: 15))
                         .focused($focused)
-                        .onSubmit(add)
-                    if let added {
-                        Label(added, systemImage: "checkmark")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Color.hqGreen)
-                            .lineLimit(1)
-                            .transition(.opacity)
-                    } else {
-                        Text("⌘K").font(.system(size: 11)).foregroundStyle(Color.hqTertiary)
-                    }
+                        .onSubmit(submit)
+                        .onKeyPress(.tab) {
+                            withAnimation(.snappy(duration: 0.2)) { chosen = asking ? .add : .ask }
+                            return .handled
+                        }
+
+                    trailing(asking: asking)
+
                     Button("") { focused = true }
                         .keyboardShortcut("k", modifiers: .command)
                         .opacity(0)
                         .frame(width: 0, height: 0)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 15)
+                .padding(.leading, 12)
+                .padding(.trailing, 16)
+                .padding(.vertical, 12)
 
-                if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+                if !asking, !text.trimmingCharacters(in: .whitespaces).isEmpty {
                     FlowRow(spacing: 6) { chips(parsed) }
                         .padding(.horizontal, 18)
                         .padding(.bottom, 13)
                 }
             }
+        }
+        .onChange(of: text) { _, value in if value.isEmpty { chosen = nil } }
+        .onChange(of: jarvis.wantsFocus) { _, wants in if wants { takeFocus() } }
+        .onAppear { if jarvis.wantsFocus { takeFocus() } }
+    }
+
+    @ViewBuilder private func trailing(asking: Bool) -> some View {
+        if let added {
+            Label(added, systemImage: "checkmark")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Color.hqGreen)
+                .lineLimit(1)
+                .transition(.opacity)
+        } else if jarvis.busy {
+            ProgressView().controlSize(.small)
+        } else if !text.isEmpty {
+            Text(asking ? "↩ Ask Jarvis" : "↩ Add task").font(.system(size: 11)).foregroundStyle(Color.hqTertiary)
+        } else {
+            Button { jarvis.brief() } label: {
+                Label("Brief me", systemImage: "sun.max")
+                    .font(.system(size: 11.5, weight: .medium))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("Jarvis sums up your day")
+            Text("⌘K").font(.system(size: 11)).foregroundStyle(Color.hqTertiary)
+        }
+    }
+
+    private func takeFocus() {
+        jarvis.wantsFocus = false
+        chosen = .ask
+        focused = true
+    }
+
+    private func submit() {
+        if mode == .ask {
+            guard !jarvis.busy else { NSSound.beep(); return }
+            jarvis.ask(text)
+            text = ""
+        } else {
+            add()
         }
     }
 

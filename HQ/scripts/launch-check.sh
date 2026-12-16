@@ -26,6 +26,8 @@ shoot() {  # shoot <name> [app arguments...]
 
 shoot home-dark -appearance dark
 shoot home-light -appearance light
+shoot jarvis-dark -appearance dark -HQRoute jarvis
+shoot jarvis-light -appearance light -HQRoute jarvis
 shoot today -appearance dark -HQRoute today
 shoot today-by-world -appearance dark -HQRoute today -todayGrouping worlds
 shoot upcoming -appearance dark -HQRoute upcoming

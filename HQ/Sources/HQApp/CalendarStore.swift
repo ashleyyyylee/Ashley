@@ -21,12 +21,6 @@ struct CalEvent: Identifiable, Hashable {
     }
 }
 
-extension TimeOfDay {
-    init(_ parts: DateComponents) {
-        self.init(hour: parts.hour ?? 0, minute: parts.minute ?? 0)
-    }
-}
-
 /// Reads calendar events with the user's permission. Never writes to calendars.
 @MainActor
 final class CalendarStore: ObservableObject {
@@ -74,6 +68,20 @@ final class CalendarStore: ObservableObject {
     }
 
     func events(on day: Day) -> [CalEvent] { byDay[day] ?? [] }
+
+    /// Events for Jarvis between two days (inclusive), read fresh. nil when HQ isn't allowed to read the calendar.
+    func jarvisEvents(from: Day, to: Day) -> [JarvisEvent]? {
+        if demo {
+            let all = Self.demoEvents(around: Day(Date())).filter { $0.key >= from && $0.key <= to }.flatMap(\.value)
+            return all.map { JarvisEvent(title: $0.title, start: $0.start, end: $0.end, allDay: $0.allDay, calendar: $0.calendar) }
+        }
+        guard access == .granted else { return nil }
+        let predicate = store.predicateForEvents(withStart: from.date(), end: to.adding(days: 1).date(), calendars: nil)
+        return store.events(matching: predicate).map { event in
+            JarvisEvent(title: event.title ?? "Untitled", start: event.startDate, end: event.endDate,
+                        allDay: event.isAllDay, calendar: event.calendar?.title ?? "")
+        }
+    }
 
     /// Makes sure events around `month` (any day in it) are loaded.
     func load(around month: Day) {

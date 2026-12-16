@@ -2,7 +2,19 @@
 
 One Mac app for your whole life and work. Phase 1 replaces Todoist: tasks, projects and worlds, quick add in plain words, repeat rules, reminders, and a calm Today screen.
 
-Everything is stored on your Mac. There is no account and no server.
+Everything is stored on your Mac. There is no HQ account and no HQ server. Jarvis (below) is the only part that goes online, and only when you ask it something.
+
+## Jarvis
+
+Claude, built into the bar on Home. Type a question or a request instead of a task:
+
+- "What's my week like?", "What's due before Friday?", "What did I finish today?"
+- "Move everything in Chase to tomorrow", "Push the invoice to Monday at 10am and make it P1"
+- **Brief me** (or ⇧⌘B) for a short rundown of the day: events, top tasks, deadlines.
+
+The bar guesses whether you are adding a task or asking (questions, "brief me", "move everything…"); **Tab** or the Add/Ask button switches, and **⌘J** opens it ready to ask. Jarvis reads and changes your tasks, reads your calendar (never changes it), and can't delete anything. After it changes tasks, **Undo changes** puts everything back.
+
+Setup: make an API key in the Anthropic Console (console.anthropic.com → API Keys) and paste it into **Settings → Jarvis**. It is kept in your Mac's Keychain. Questions are billed to that Anthropic account; each one sends the tasks and events Jarvis looks up to Anthropic to answer it.
 
 ## What's in phase 1
 
@@ -59,7 +71,7 @@ open dist/HQ.app --args -HQDemo YES   # try it with made-up data; your own data 
 
 ## How it is put together
 
-- `Sources/HQCore`: plain Foundation, unit tested. It holds the models, the quick add parser, repeat rules, task operations, saving, and the Todoist import.
+- `Sources/HQCore`: plain Foundation, unit tested. It holds the models, the quick add parser, repeat rules, task operations, saving, the Todoist import, and Jarvis's instructions, tools and request loop (`Jarvis.swift`).
 - `Sources/HQApp`: the SwiftUI app, including the quick add panel, the global shortcut and notifications.
 - `docs/PROMPT.md`: the full plan for every phase.
 
@@ -68,4 +80,3 @@ open dist/HQ.app --args -HQDemo YES   # try it with made-up data; your own data 
 1. Google Calendar, Gmail, Notion and Obsidian.
 2. Finance from bank CSVs.
 3. Life Planning (goals and milestones) and the updates digest.
-4. Claude briefs and planning.
